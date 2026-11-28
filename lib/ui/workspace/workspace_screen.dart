@@ -196,7 +196,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final ws = _ws!;
     setState(() => _finalizing = false);
     final k = ws.firstKeyOf(c, patchId) ?? ws.firstKeyOf(c);
-    if (k != null) ws.reveal(k);
+    if (k != null) ws.reveal(k, showComment: c.id);
     _selection.setSelection(ws.keysFor(c), editing: c.id);
   }
 
@@ -300,6 +300,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       tooltip: 'Buscar (Ctrl+F)',
                       icon: const Icon(Icons.search),
                       onPressed: ws.patches.isEmpty ? null : () => _openSearch(ws),
+                    ),
+                    TitleBarIconButton(
+                      tooltip: ws.allCommentsHidden ? 'Mostrar todos los comentarios' : 'Ocultar todos los comentarios',
+                      selected: ws.allCommentsHidden,
+                      icon: Icon(ws.allCommentsHidden ? Icons.comments_disabled_outlined : Icons.comment_outlined),
+                      onPressed: ws.comments.isEmpty ? null : ws.toggleAllComments,
                     ),
                     TitleBarIconButton(
                       tooltip: 'Copiar resumen (Markdown)',

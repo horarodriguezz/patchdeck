@@ -66,6 +66,31 @@ class _DiffPaneState extends State<DiffPane> {
   /// height, and so the layout, depends on it).
   double _commentWidth = 0;
 
+  /// Layout and hidden-comments version of the last build.
+  DiffLayout? _lastLayout;
+  int _lastHidden = 0;
+
+  /// Hiding / showing comments resizes rows above the viewport too: shifts
+  /// the scroll offset so the code being read stays where it was. Called
+  /// while building, before the list is laid out with the new extents.
+  void _keepPlace(DiffLayout layout) {
+    final old = _lastLayout;
+    final hidden = widget.workspace.hiddenVersion;
+    final changed = hidden != _lastHidden;
+    _lastLayout = layout;
+    _lastHidden = hidden;
+    // Only row heights may differ; otherwise rows can't be matched.
+    if (!changed || old == null || old.patchId != layout.patchId || old.rows.length != layout.rows.length) return;
+    if (!_scroll.hasClients || _scroll.position.pixels <= 0) return;
+    // First row below the pinned file header.
+    final y = _scroll.position.pixels + FileHeaderRow.boxHeight;
+    final row = old.indexAt(y);
+    if (row < 0) return;
+    final within = math.min(y - old.offsets[row], layout.extent(row));
+    final target = math.max(0.0, layout.offsets[row] + within - FileHeaderRow.boxHeight);
+    if (target != _scroll.position.pixels) _scroll.position.correctPixels(target);
+  }
+
   DiffLayout _layout(BuildContext context, DiffMetrics metrics, DiffMode mode) {
     final measure = CommentRow.measurer(context);
     return widget.workspace.layout(
@@ -263,6 +288,7 @@ class _DiffPaneState extends State<DiffPane> {
                         DiffView.codeIndent(metrics, settings.diffMode),
                       );
                       final layout = _layout(context, metrics, settings.diffMode);
+                      _keepPlace(layout);
                       final reveal = ws.takeReveal(widget.patchId);
                       if (reveal != null) {
                         WidgetsBinding.instance.addPostFrameCallback(

@@ -41,6 +41,12 @@ class WorkspaceController extends ChangeNotifier {
   final Set<String> _collapsedInit = {};
   final Map<String, _LayoutCacheEntry> _layoutCache = {};
   int _commentsVersion = 0;
+
+  /// Inline cards shown in their closed form. A comment has one card per file
+  /// it touches and each is hidden on its own. View state, like [_collapsed]:
+  /// not saved with the review.
+  final Set<CommentCardKey> _hiddenCards = {};
+  int _hiddenVersion = 0;
   Timer? _saveTimer;
   bool _disposed = false;
 
@@ -131,6 +137,7 @@ class WorkspaceController extends ChangeNotifier {
     _models.remove(id);
     _collapsed.remove(id);
     _layoutCache.remove(id);
+    _hiddenCards.removeWhere((k) => k.$1 == id);
     _visible.remove(id);
     review.viewedFiles.removeWhere((k) => k.startsWith('$id|'));
     if (_visible.isEmpty && review.patches.isNotEmpty) _visible.add(review.patches.first.id);
@@ -256,7 +263,8 @@ class WorkspaceController extends ChangeNotifier {
       commentsByLine: _commentsByLine(m),
       commentExtent: commentExtent == null
           ? null
-          : (id) {
+          : (id, file) {
+              if (isCommentHidden(patchId, m.parsed.files[file].path, id)) return DiffMetrics.hiddenComment;
               final cm = comment(id);
               return cm == null ? DiffMetrics.comment : commentExtent(cm, commentWidth);
             },
@@ -298,6 +306,50 @@ class WorkspaceController extends ChangeNotifier {
       if (c.id == id) return c;
     }
     return null;
+  }
+
+  // ------------------------------------------------------- hidden comments
+
+  /// Changes whenever some inline card is hidden or shown.
+  int get hiddenVersion => _hiddenVersion;
+
+  bool isCommentHidden(String patchId, String path, String commentId) =>
+      _hiddenCards.contains((patchId, path, commentId));
+
+  /// Inline cards of the whole review, or only those of one file of a patch.
+  Set<CommentCardKey> _cards({String? patchId, String? path}) => {
+    for (final c in review.comments)
+      for (final a in c.anchors)
+        if ((patchId == null || a.patchId == patchId) && (path == null || a.path == path)) (a.patchId, a.path, c.id),
+  };
+
+  bool _allHidden(Set<CommentCardKey> cards) => cards.isNotEmpty && _hiddenCards.containsAll(cards);
+
+  /// Every comment of the review is hidden (false when there are none).
+  bool get allCommentsHidden => _allHidden(_cards());
+
+  /// Every comment of the file is hidden (false when it has none).
+  bool fileCommentsHidden(String patchId, String path) => _allHidden(_cards(patchId: patchId, path: path));
+
+  /// Hides every comment of the review; if they all are already, shows them.
+  void toggleAllComments() => _toggleCards(_cards());
+
+  /// Same as [toggleAllComments] for the comments of one file.
+  void toggleFileComments(String patchId, String path) => _toggleCards(_cards(patchId: patchId, path: path));
+
+  void toggleCommentHidden(String patchId, String path, String commentId) =>
+      _toggleCards({(patchId, path, commentId)});
+
+  void _toggleCards(Set<CommentCardKey> cards) {
+    if (cards.isEmpty) return;
+    _allHidden(cards) ? _hiddenCards.removeAll(cards) : _hiddenCards.addAll(cards);
+    _hiddenChanged();
+    notifyListeners();
+  }
+
+  void _hiddenChanged() {
+    _hiddenVersion++;
+    _layoutCache.clear();
   }
 
   List<LineAnchor> anchorsFor(Iterable<LineKey> keys) {
@@ -402,7 +454,12 @@ class WorkspaceController extends ChangeNotifier {
   /// Makes the line's patch visible, expands its file and asks the pane to
   /// scroll there. With [ifNeeded] the pane only scrolls if the line is off
   /// screen; with [commentId] it scrolls to that comment's inline card.
-  void reveal(LineKey k, {bool ifNeeded = false, String? commentId}) {
+  /// [commentId] or [showComment] (which keeps scrolling to the line) also
+  /// open the comment's card in that file if it was hidden.
+  void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment}) {
+    final open = commentId ?? showComment;
+    final path = _models[k.$1]?.parsed.files[k.$2].path;
+    if (open != null && path != null && _hiddenCards.remove((k.$1, path, open))) _hiddenChanged();
     if (!_visible.contains(k.$1)) {
       _visible
         ..clear()
@@ -530,6 +587,7 @@ class WorkspaceController extends ChangeNotifier {
     _models.removeWhere((id, _) => !ids.contains(id));
     _collapsed.removeWhere((id, _) => !ids.contains(id));
     _collapsedInit.removeWhere((id) => !ids.contains(id));
+    _hiddenCards.removeWhere((k) => !ids.contains(k.$1));
     _visible.removeWhere((id) => !ids.contains(id));
     for (final p in review.patches) {
       final m = _models[p.id];
@@ -605,6 +663,9 @@ class WorkspaceController extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// An inline comment card: (patchId, file path, comment id).
+typedef CommentCardKey = (String, String, String);
 
 class _LayoutCacheEntry {
   _LayoutCacheEntry(this.mode, this.fontSize, this.commentsVersion, this.commentWidth, this.layout);

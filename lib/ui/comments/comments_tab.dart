@@ -137,7 +137,7 @@ class _CommentsTabState extends State<CommentsTab> {
   void _open(ReviewComment c, String patchId) {
     final ws = widget.workspace;
     final k = ws.firstKeyOf(c, patchId) ?? ws.firstKeyOf(c);
-    if (k != null) ws.reveal(k);
+    if (k != null) ws.reveal(k, showComment: c.id);
     widget.selection.setSelection(ws.keysFor(c), editing: c.id);
   }
 }
