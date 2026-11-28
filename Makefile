@@ -12,6 +12,7 @@ deps:
 
 build:
 	$(FLUTTER) pub get
+	rm -rf .dart_tool/flutter_build  # stale icon font otherwise (see scripts/install.sh)
 	$(FLUTTER) build linux --release
 
 run:

@@ -132,6 +132,10 @@ fi
 # --- 3. Build -----------------------------------------------------------------
 say "Compilando (release)"
 "$FLUTTER" pub get
+# Some Flutter versions (e.g. 3.47.7) reuse the tree-shaken icon font of a
+# previous build, so newly used icons render blank. Dropping the Dart build
+# cache regenerates it; the native (CMake) part stays cached.
+rm -rf .dart_tool/flutter_build
 "$FLUTTER" build linux --release
 ARCH_DIR="$(ls -d build/linux/*/release/bundle | head -1)"
 [[ -x "$ARCH_DIR/patchdeck" ]] || { warn "No se generó el binario"; exit 1; }
