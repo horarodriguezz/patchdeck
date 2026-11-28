@@ -114,6 +114,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         ws.toggleRight();
       case LogicalKeyboardKey.keyE:
         ws.toggleLeftTab(2);
+      case LogicalKeyboardKey.keyP:
+        if (!ws.openFileMenu()) return false;
       default:
         return false;
     }

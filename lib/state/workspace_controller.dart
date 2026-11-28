@@ -425,6 +425,34 @@ class WorkspaceController extends ChangeNotifier {
   /// Jumps to file [file] of [patchId] (expanding it).
   void revealFile(String patchId, int file) => reveal(fileKey(patchId, file));
 
+  // ------------------------------------------------- go-to-file menu (Ctrl+P)
+
+  /// Each pane's "Ir a archivo" menu opener, by patch id.
+  final Map<String, VoidCallback> _fileMenus = {};
+
+  /// The pane the pointer was last over: the target of Ctrl+P.
+  String? _activePane;
+
+  void registerFileMenu(String patchId, VoidCallback open) => _fileMenus[patchId] = open;
+
+  void unregisterFileMenu(String patchId, VoidCallback open) {
+    if (_fileMenus[patchId] == open) _fileMenus.remove(patchId);
+  }
+
+  void setActivePane(String patchId) => _activePane = patchId;
+
+  /// Opens the "Ir a archivo" menu of the active pane (or the first visible
+  /// one). False when no visible pane has files to list.
+  bool openFileMenu() {
+    final id = _visible.contains(_activePane) && _fileMenus.containsKey(_activePane)
+        ? _activePane
+        : _visible.where(_fileMenus.containsKey).firstOrNull;
+    final open = id == null ? null : _fileMenus[id];
+    if (open == null) return false;
+    open();
+    return true;
+  }
+
   void deleteComment(String id) {
     review.comments.removeWhere((c) => c.id == id);
     _commentsVersion++;

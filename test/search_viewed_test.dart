@@ -223,6 +223,42 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
   });
 
+  testWidgets('Ctrl+P opens the go-to-file menu and jumps to the picked file', (tester) async {
+    final shell = await _pumpWorkspace(tester, const Size(1440, 480));
+    Future<void> ctrlP() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byTooltip('Ir a archivo (Ctrl+P)'), findsOneWidget);
+    final c = tester
+        .widget<Scrollable>(find.descendant(of: find.byType(DiffView), matching: find.byType(Scrollable)).first)
+        .controller!;
+    expect(c.offset, 0);
+
+    // Escape closes it without moving.
+    await ctrlP();
+    final items = find.byType(PopupMenuItem<int>);
+    expect(items, findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(c.offset, 0);
+
+    // Picking the last file scrolls the pane to it, like the toolbar button.
+    await ctrlP();
+    await tester.tap(find.byType(PopupMenuItem<int>).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(c.offset, greaterThan(0));
+
+    shell.closeReview();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+  });
+
   testWidgets('code text can be selected, copied and sent to the search', (tester) async {
     final shell = await _pumpWorkspace(tester, const Size(1440, 800));
     String? clipboard;
