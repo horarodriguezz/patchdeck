@@ -54,6 +54,9 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
 - **Comentarios**: al seleccionar aparece el editor; primero el input de **etiquetas** (escribe para filtrar,
   `Enter` agrega, `Backspace` quita), luego el texto. `Ctrl+Enter` guarda, `Esc` cancela. Un comentario aplica a
   todas las líneas seleccionadas de todos los archivos. Clic en un comentario para editarlo.
+- **Ocultar comentarios**: se pueden ocultar y volver a mostrar todos los de la review (barra superior), los de un
+  archivo (contador en su encabezado) o uno solo (botón en la tarjeta). Oculto queda como una pastilla con sus
+  etiquetas; clic en ella lo abre, y también se abre al ir a él desde el panel lateral. No se guarda con la review.
 - **Copiar**: cada comentario se copia según una **plantilla configurable** (Configuración → Copiar comentarios),
   por defecto `{{fileName + lines}}:  {{commentText}}` → `greet.ts L2-L3 · app.css L11:  texto`. Variables:
   `{{fileName + lines}}`, `{{filePath + lines}}`, `{{fileName}}`, `{{filePath}}`, `{{lines}}`, `{{commentText}}`,

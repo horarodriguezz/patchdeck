@@ -42,6 +42,7 @@ class DiffMetrics {
   static const double fileHeader = 42;
   static const double notice = 40;
   static const double comment = 88;
+  static const double hiddenComment = 26;
   static const double gap = 14;
   static const int maxPreambleLines = 14;
 
@@ -117,7 +118,7 @@ DiffLayout buildDiffLayout({
   required DiffMetrics metrics,
   required Set<int> collapsedFiles,
   required Map<LineKey, List<String>> commentsByLine,
-  double Function(String commentId)? commentExtent,
+  double Function(String commentId, int file)? commentExtent,
 }) {
   final rows = <DiffRow>[];
   final fileRow = Int32List(patch.files.length);
@@ -232,7 +233,7 @@ DiffLayout buildDiffLayout({
       RowKind.notice => DiffMetrics.notice,
       RowKind.hunk => metrics.hunk,
       RowKind.line => metrics.lineHeight,
-      RowKind.comment => commentExtent?.call(finalRows[i].commentId!) ?? DiffMetrics.comment,
+      RowKind.comment => commentExtent?.call(finalRows[i].commentId!, finalRows[i].file) ?? DiffMetrics.comment,
       RowKind.gap => DiffMetrics.gap,
     };
   }

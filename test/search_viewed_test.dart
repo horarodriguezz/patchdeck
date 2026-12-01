@@ -484,4 +484,151 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
   });
+
+  ReviewComment comment(String id, List<LineAnchor> anchors, {String text = 'texto'}) => ReviewComment(
+    id: id,
+    anchors: anchors,
+    labelIds: const [],
+    text: text,
+    createdAt: DateTime(2024),
+    updatedAt: DateTime(2024),
+  );
+  const greet = LineAnchor(patchId: 'p1', path: 'src/greet.ts', newLine: 2);
+  const css = LineAnchor(patchId: 'p1', path: 'styles/app.css', newLine: 11);
+
+  test('hiding comments is scoped to the review, a file or one card', () async {
+    final dir = await Directory.systemTemp.createTemp('patchdeck_hidden');
+    final repo = ReviewRepository(AppPaths(configDir: dir, dataDir: dir));
+    final ws = await _workspace(
+      repo,
+      _review(
+        comments: [
+          comment('c1', [greet]),
+          comment('both', [greet, css]),
+        ],
+      ),
+    );
+    expect(ws.allCommentsHidden, isFalse);
+
+    // A comment spanning two files only closes in the toggled one.
+    ws.toggleFileComments('p1', greet.path);
+    expect(ws.fileCommentsHidden('p1', greet.path), isTrue);
+    expect(ws.isCommentHidden('p1', css.path, 'both'), isFalse);
+    expect(ws.allCommentsHidden, isFalse);
+
+    // Partially hidden: the review toggle hides the rest, then shows all.
+    ws.toggleAllComments();
+    expect(ws.allCommentsHidden, isTrue);
+    ws.toggleCommentHidden('p1', greet.path, 'c1');
+    expect(ws.allCommentsHidden, isFalse);
+    expect(ws.fileCommentsHidden('p1', greet.path), isFalse);
+    expect(ws.fileCommentsHidden('p1', css.path), isTrue);
+    ws.toggleAllComments();
+    expect(ws.allCommentsHidden, isTrue);
+    ws.toggleAllComments();
+    expect(ws.fileCommentsHidden('p1', css.path), isFalse);
+    expect(ws.isCommentHidden('p1', greet.path, 'both'), isFalse);
+
+    // A file without comments has nothing to hide.
+    expect(ws.fileCommentsHidden('p1', 'nope'), isFalse);
+    ws.dispose();
+  });
+
+  testWidgets('comments hide from the card, the file header and the top bar, and open when navigated to', (
+    tester,
+  ) async {
+    final shell = await _pumpWorkspace(
+      tester,
+      const Size(1600, 1400),
+      comments: [
+        comment('c1', [greet], text: 'uno'),
+        comment('c2', [css], text: 'dos'),
+      ],
+    );
+    final open = find.byType(CommentRow), hidden = find.byType(HiddenCommentRow);
+    void expectCards(int o, int h) {
+      expect(open, findsNWidgets(o));
+      expect(hidden, findsNWidgets(h));
+    }
+
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    expectCards(2, 0);
+    // One card.
+    await tap(find.byTooltip('Ocultar comentario').first);
+    expectCards(1, 1);
+    expect(tester.getSize(hidden).height, DiffMetrics.hiddenComment);
+    expect(find.text('uno'), findsNothing);
+    expect(find.byType(CommentComposer), findsNothing);
+    await tap(find.byTooltip('Mostrar comentario'));
+    expectCards(2, 0);
+
+    // One file.
+    await tap(find.byTooltip('Ocultar los comentarios del archivo').first);
+    expectCards(1, 1);
+    expect(find.text('dos'), findsOneWidget);
+    await tap(find.byTooltip('Mostrar los comentarios del archivo'));
+    expectCards(2, 0);
+
+    // The whole review.
+    await tap(find.byTooltip('Ocultar todos los comentarios'));
+    expectCards(0, 2);
+    await tap(find.byTooltip('Mostrar todos los comentarios'));
+    expectCards(2, 0);
+    await tap(find.byTooltip('Ocultar todos los comentarios'));
+
+    // Going to a comment from the side panel opens only that one.
+    final ws = tester.widget<DiffView>(find.byType(DiffView)).workspace;
+    ws.openLeftTab(1);
+    await tester.pumpAndSettle();
+    final cards = find.byType(CommentCard);
+    await tap(find.descendant(of: cards.first, matching: find.text('uno')));
+    expectCards(1, 1);
+    expect(find.descendant(of: open, matching: find.text('uno')), findsOneWidget);
+
+    // So does editing it from there.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(cards.last));
+    await tester.pump();
+    await tap(find.descendant(of: cards.last, matching: find.byTooltip('Editar')));
+    expectCards(2, 0);
+
+    shell.closeReview();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+  });
+
+  testWidgets('hiding comments keeps the code being read in place', (tester) async {
+    final shell = await _pumpWorkspace(
+      tester,
+      const Size(1440, 420),
+      comments: [
+        comment('c1', [greet], text: List.filled(12, 'línea').join('\n')),
+      ],
+    );
+    final view = tester.widget<DiffView>(find.byType(DiffView));
+    final ws = view.workspace;
+    DiffLayout layout() => tester.widget<DiffView>(find.byType(DiffView)).layout;
+    final row = layout().rows.indexWhere((r) => r.kind == RowKind.line && r.file == 1);
+    view.controller.jumpTo(layout().offsets[row] - FileHeaderRow.boxHeight);
+    await tester.pump();
+    double top() => layout().offsets[row] - view.controller.offset;
+    final before = top(), offset = view.controller.offset;
+
+    ws.toggleAllComments();
+    await tester.pumpAndSettle();
+    expect(view.controller.offset, lessThan(offset));
+    expect(top(), moreOrLessEquals(before));
+    ws.toggleAllComments();
+    await tester.pumpAndSettle();
+    expect(view.controller.offset, moreOrLessEquals(offset));
+
+    shell.closeReview();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+  });
 }

@@ -477,6 +477,8 @@ class _DiffViewState extends State<DiffView> {
       ),
       collapsed: collapsed.contains(f),
       commentCount: counts[file.path] ?? 0,
+      commentsHidden: ws.fileCommentsHidden(pid, file.path),
+      onToggleComments: () => ws.toggleFileComments(pid, file.path),
       viewed: ws.isViewed(pid, f),
       onToggle: () {
         ws.toggleFile(pid, f);
@@ -686,6 +688,11 @@ class _DiffViewState extends State<DiffView> {
           final c = widget.workspace.comment(row.commentId!);
           if (c == null) return const SizedBox.shrink();
           final labels = <ReviewLabel>[for (final id in c.labelIds) ?settings.labelById(id)];
+          final path = widget.model.parsed.files[row.file].path;
+          void toggleHidden() => widget.workspace.toggleCommentHidden(widget.model.id, path, c.id);
+          if (widget.workspace.isCommentHidden(widget.model.id, path, c.id)) {
+            return HiddenCommentRow(comment: c, labels: labels, indent: codeIndent, onShow: toggleHidden);
+          }
           return CommentRow(
             comment: c,
             labels: labels,
@@ -696,6 +703,7 @@ class _DiffViewState extends State<DiffView> {
             onCopy: () => widget.callbacks.copy(c, widget.model.id),
             onCopyLocation: () => widget.callbacks.copyLocation(c, widget.model.id),
             onToggleDismissed: () => widget.callbacks.toggleDismissed(c),
+            onHide: toggleHidden,
           );
         case RowKind.line:
           final hunk = widget.model.parsed.files[row.file].hunks[row.hunk];

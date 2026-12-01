@@ -18,6 +18,8 @@ class FileHeaderRow extends StatelessWidget {
     required this.collapsed,
     required this.onToggle,
     required this.commentCount,
+    required this.commentsHidden,
+    required this.onToggleComments,
     required this.viewed,
     required this.onViewedChanged,
     required this.onComment,
@@ -30,6 +32,12 @@ class FileHeaderRow extends StatelessWidget {
   final bool collapsed;
   final VoidCallback onToggle;
   final int commentCount;
+
+  /// All the comments of this file are hidden.
+  final bool commentsHidden;
+
+  /// Hides / shows every comment of the file.
+  final VoidCallback onToggleComments;
   final bool viewed;
   final ValueChanged<bool> onViewedChanged;
 
@@ -107,10 +115,8 @@ class FileHeaderRow extends StatelessWidget {
                 ),
               ),
               if (commentCount > 0) ...[
-                Icon(Icons.chat_bubble_outline, size: 14, color: theme.colorScheme.primary),
-                const SizedBox(width: 3),
-                Text('$commentCount', style: TextStyle(fontSize: 12, color: theme.colorScheme.primary)),
-                const SizedBox(width: 12),
+                _HideCommentsButton(count: commentCount, hidden: commentsHidden, onTap: onToggleComments),
+                const SizedBox(width: 10),
               ],
               Text(
                 '+${file.additions}',
@@ -182,6 +188,44 @@ class _CopyPathButtonState extends State<CopyPathButton> {
             _copied ? Icons.check : Icons.content_copy,
             size: widget.size,
             color: _copied ? const Color(0xFF57AB5A) : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Comment count of a file; hides or shows all of them.
+class _HideCommentsButton extends StatelessWidget {
+  const _HideCommentsButton({required this.count, required this.hidden, required this.onTap});
+  final int count;
+  final bool hidden;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.diffTheme;
+    final theme = Theme.of(context);
+    final color = hidden ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary;
+    return Tooltip(
+      message: hidden ? 'Mostrar los comentarios del archivo' : 'Ocultar los comentarios del archivo',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          decoration: BoxDecoration(
+            border: Border.all(color: t.border),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(hidden ? Icons.comments_disabled_outlined : Icons.comment_outlined, size: 14, color: color),
+              const SizedBox(width: 4),
+              Text('$count', style: TextStyle(fontSize: 12, color: color)),
+            ],
           ),
         ),
       ),
@@ -365,6 +409,7 @@ class CommentRow extends StatelessWidget {
     required this.onCopy,
     required this.onCopyLocation,
     required this.onToggleDismissed,
+    required this.onHide,
     required this.indent,
   });
 
@@ -376,6 +421,7 @@ class CommentRow extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onCopyLocation;
   final VoidCallback onToggleDismissed;
+  final VoidCallback onHide;
   final double indent;
 
   // Vertical chrome around the text: outer padding (6+6), inner padding
@@ -472,6 +518,7 @@ class CommentRow extends StatelessWidget {
                               const SizedBox(width: 10),
                               Text(summary, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
                               const SizedBox(width: 6),
+                              _MiniIcon(icon: Icons.unfold_less, tip: 'Ocultar comentario', onTap: onHide),
                               _MiniIcon(icon: Icons.content_copy, tip: 'Copiar comentario', onTap: onCopy),
                               _MiniIcon(icon: Icons.link, tip: 'Copiar ruta y líneas', onTap: onCopyLocation),
                               _MiniIcon(
@@ -499,6 +546,77 @@ class CommentRow extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Closed form of a [CommentRow]: a small pill with the comment's labels
+/// (not its text) that opens it again.
+class HiddenCommentRow extends StatelessWidget {
+  const HiddenCommentRow({
+    super.key,
+    required this.comment,
+    required this.labels,
+    required this.indent,
+    required this.onShow,
+  });
+
+  final ReviewComment comment;
+  final List<ReviewLabel> labels;
+  final double indent;
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.diffTheme;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final dismissed = comment.dismissed;
+    final accent = dismissed ? muted : (labels.isEmpty ? theme.colorScheme.primary : labels.first.colorValue);
+    return Container(
+      color: t.codeBg,
+      alignment: Alignment.centerLeft,
+      padding: EdgeInsets.fromLTRB(indent, 3, 12, 3),
+      child: Opacity(
+        opacity: dismissed ? 0.55 : 1,
+        child: Tooltip(
+          message: 'Mostrar comentario',
+          child: Material(
+            color: theme.colorScheme.surface,
+            shape: StadiumBorder(side: BorderSide(color: t.border)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onShow,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.mode_comment, size: 11, color: accent),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        labels.isEmpty ? 'Comentario' : labels.map((l) => l.title).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.2,
+                          color: muted,
+                          decoration: dismissed ? TextDecoration.lineThrough : null,
+                          decorationColor: muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(Icons.unfold_more, size: 13, color: muted),
+                  ],
+                ),
               ),
             ),
           ),
