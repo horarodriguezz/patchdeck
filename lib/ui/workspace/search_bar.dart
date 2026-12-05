@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../state/diff_search.dart';
 import '../../state/workspace_controller.dart';
 import '../common/glyphs.dart';
+import '../common/platform_keys.dart';
 
 /// Slim Ctrl+F bar above the diff panes.
 ///
@@ -102,6 +103,11 @@ class _DiffSearchBarState extends State<DiffSearchBar> {
         const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true): () => _go(-1),
         const SingleActivator(LogicalKeyboardKey.f3): () => _go(1),
         const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _go(-1),
+        // macOS: ⌘G / ⇧⌘G, like every Mac app's find bar.
+        if (isMacOS) ...{
+          const SingleActivator(LogicalKeyboardKey.keyG, meta: true): () => _go(1),
+          const SingleActivator(LogicalKeyboardKey.keyG, meta: true, shift: true): () => _go(-1),
+        },
       },
       child: Container(
         height: 40,

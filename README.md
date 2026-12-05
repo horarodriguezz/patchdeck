@@ -1,6 +1,6 @@
 # Patchdeck
 
-Aplicación de escritorio nativa para **Linux y Windows** (Flutter/Dart) para **analizar git patches** estilo code review de GitHub:
+Aplicación de escritorio nativa para **Linux, Windows y macOS** (Flutter/Dart) para **analizar git patches** estilo code review de GitHub:
 pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y llevas tus notas en Markdown.
 
 ![Panel de reviews y workspace](docs/screenshots/workspace.png)
@@ -76,7 +76,11 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
   Medianoche, Arena, Bosque), vista por defecto, fuente y tamaño del código, resaltado on/off, **etiquetas**
   (título, descripción, color; reordenables) y dónde se guardan los datos.
 - **Estética sobria** tipo shadcn: superficies neutras, bordes de 1 px, sin sombras ni efectos de Material.
-  Se ve igual en Linux y en Windows (Flutter dibuja toda la interfaz; sólo cambia la fuente del sistema).
+  Se ve igual en Linux, Windows y macOS (Flutter dibuja toda la interfaz; sólo cambia la fuente del sistema).
+  En macOS la barra de título conserva los botones nativos (cerrar / minimizar / zoom).
+- **Atajos en macOS**: donde este README dice `Ctrl`, en Mac es `⌘` (`⌘F`, `⌘L`, `⌘R`, `⌘E`, `⌘P`,
+  `⌘Enter`, `⌘A`, `⌘C`, `⌘+clic`…). En la búsqueda también funcionan `⌘G` / `⇧⌘G`. Los tooltips y
+  textos de ayuda de la app ya muestran el atajo de cada sistema.
 
 | Patches lado a lado | Editor de comentario |
 |---|---|
@@ -106,9 +110,14 @@ En [Releases](https://github.com/horarodriguezz/patchdeck/releases) hay builds l
 |---|---|
 | Windows 10/11 | `PatchdeckSetup-<versión>.exe` (instalador, sin admin) o `…-windows-x64-portable.zip` |
 | Linux x64 | `patchdeck-<versión>-linux-x64.tar.gz` (binario precompilado) |
+| macOS 12+ (Apple Silicon e Intel) | `patchdeck-<versión>-macos-universal.dmg` (o `.zip`) |
 
 > En Windows el instalador no está firmado: la primera vez SmartScreen muestra *"Windows protegió tu PC"* →
 > **Más información → Ejecutar de todas formas**.
+>
+> En macOS la app no está notarizada: arrastra *Patchdeck* a *Aplicaciones* y la primera vez ábrela con
+> **clic derecho → Abrir** (o *Configuración del Sistema → Privacidad y seguridad → Abrir igualmente*).
+> Desde la terminal también vale `xattr -dr com.apple.quarantine /Applications/Patchdeck.app`.
 
 Para publicar una versión: `git tag v0.3.0 && git push origin v0.3.0` (el workflow *Release* compila y sube todo).
 
@@ -151,9 +160,12 @@ make build   # binario en build/linux/x64/release/bundle/patchdeck
 
 Otros: `make run` (modo debug), `make test`, `make analyze`, `make install` / `make uninstall`.
 
+En macOS (requiere Xcode): `flutter build macos --release` → `build/macos/Build/Products/Release/Patchdeck.app`.
+
 ## Dónde se guardan los datos
 
-En Windows todo va en `%APPDATA%\Patchdeck\` (`settings.json` y `reviews\`). En Linux, siguiendo la
+En Windows todo va en `%APPDATA%\Patchdeck\` (`settings.json` y `reviews\`) y en macOS en
+`~/Library/Application Support/Patchdeck/` (`settings.json` y `reviews/`). En Linux, siguiendo la
 especificación XDG:
 
 | Qué | Ruta |

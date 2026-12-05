@@ -13,6 +13,7 @@ import '../../state/selection_controller.dart';
 import '../../state/workspace_controller.dart';
 import 'diff_rows.dart';
 import 'diff_view.dart';
+import '../common/platform_keys.dart';
 
 /// One patch: a slim toolbar (stats, jump-to-file, collapse) + its DiffView.
 class DiffPane extends StatefulWidget {
@@ -227,7 +228,7 @@ class _DiffPaneState extends State<DiffPane> {
                 if (parsed.files.isNotEmpty)
                   PopupMenuButton<int>(
                     key: _fileMenu,
-                    tooltip: 'Ir a archivo (Ctrl+P)',
+                    tooltip: 'Ir a archivo (${shortcutLabel('P')})',
                     icon: Icon(Icons.list_alt, size: 18, color: muted),
                     onSelected: (f) {
                       // Re-read the layout: it may have changed since the menu opened.

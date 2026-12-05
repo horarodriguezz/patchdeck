@@ -6,6 +6,7 @@ import '../../diff/diff_layout.dart';
 import '../../state/selection_controller.dart';
 import '../../state/workspace_controller.dart';
 import 'label_picker.dart';
+import '../common/platform_keys.dart';
 
 /// Floating editor shown while lines are selected. The comment applies to
 /// every selected line, in every file and patch.
@@ -77,7 +78,7 @@ class _CommentComposerState extends State<CommentComposer> {
 
         return CallbackShortcuts(
           bindings: {
-            const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
+            primaryActivator(LogicalKeyboardKey.enter): _submit,
             const SingleActivator(LogicalKeyboardKey.escape): widget.selection.clear,
           },
           child: Material(
@@ -107,7 +108,7 @@ class _CommentComposerState extends State<CommentComposer> {
                       ),
                       const Spacer(),
                       Text(
-                        'Ctrl+clic agrega líneas · Esc cancela',
+                        '$additiveClickLabel agrega líneas · Esc cancela',
                         style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
                       ),
                       IconButton(
@@ -147,7 +148,7 @@ class _CommentComposerState extends State<CommentComposer> {
                       FilledButton.icon(
                         onPressed: _submit,
                         icon: const Icon(Icons.check, size: 16),
-                        label: Text(editing ? 'Guardar  (Ctrl+Enter)' : 'Comentar  (Ctrl+Enter)'),
+                        label: Text('${editing ? 'Guardar' : 'Comentar'}  (${shortcutLabel('Enter')})'),
                       ),
                     ],
                   ),

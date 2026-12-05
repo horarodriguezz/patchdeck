@@ -23,6 +23,7 @@ import 'diff_rows.dart';
 import 'h_scrollbar.dart';
 import 'code_text.dart';
 import 'line_cell.dart';
+import '../common/platform_keys.dart';
 
 /// Virtualized diff renderer.
 ///
@@ -345,9 +346,9 @@ class _DiffViewState extends State<DiffView> {
     final v = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(local.dx, local.dy, overlay.size.width - local.dx, 0),
-      items: const [
-        PopupMenuItem(value: 'copy', height: 34, child: Text('Copiar (Ctrl+C)')),
-        PopupMenuItem(value: 'search', height: 34, child: Text('Buscar selección (Ctrl+F)')),
+      items: [
+        PopupMenuItem(value: 'copy', height: 34, child: Text('Copiar (${shortcutLabel('C')})')),
+        PopupMenuItem(value: 'search', height: 34, child: Text('Buscar selección (${shortcutLabel('F')})')),
       ],
     );
     if (v == 'copy') {
@@ -408,7 +409,7 @@ class _DiffViewState extends State<DiffView> {
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final hk = HardwareKeyboard.instance;
-    final ctrl = hk.isControlPressed || hk.isMetaPressed;
+    final ctrl = isPrimaryModifierPressed;
     if (ctrl && !hk.isShiftPressed && !hk.isAltPressed && e.logicalKey == LogicalKeyboardKey.keyA) {
       _selectFile();
       return KeyEventResult.handled;
@@ -473,7 +474,7 @@ class _DiffViewState extends State<DiffView> {
       hasFileComment: ws.commentedKeys(pid).contains(key),
       onComment: () => widget.selection.toggleFile(
         key,
-        ctrl: HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed,
+        ctrl: isAdditiveClickModifierPressed,
       ),
       collapsed: collapsed.contains(f),
       commentCount: counts[file.path] ?? 0,
@@ -554,7 +555,7 @@ class _DiffViewState extends State<DiffView> {
       widget.mode,
       row,
       side,
-      ctrl: HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed,
+      ctrl: isAdditiveClickModifierPressed,
       shift: HardwareKeyboard.instance.isShiftPressed,
     );
     _dragging = widget.selection.isDragging;
@@ -700,8 +701,7 @@ class _DiffViewState extends State<DiffView> {
             indent: codeIndent,
             // Ctrl+click: the comment's references panel; plain click: edit.
             onTap: () {
-              final hk = HardwareKeyboard.instance;
-              if (hk.isControlPressed || hk.isMetaPressed) {
+              if (isAdditiveClickModifierPressed) {
                 widget.workspace.openReferences(c.id);
               } else {
                 widget.callbacks.edit(c);

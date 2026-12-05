@@ -6,6 +6,7 @@ import path from 'node:path';
  *
  * Linux (XDG): `$XDG_CONFIG_HOME/patchdeck/settings.json` and
  * `$XDG_DATA_HOME/patchdeck/reviews/<id>.json`. Windows: `%APPDATA%\Patchdeck\`.
+ * macOS: `~/Library/Application Support/Patchdeck/`.
  *
  * `PATCHDECK_CONFIG_DIR` / `PATCHDECK_DATA_DIR` override both (useful for tests
  * or a portable install).
@@ -38,6 +39,8 @@ export function pathsFromEnv(env: NodeJS.ProcessEnv = process.env, platform: Nod
   if (platform === 'win32') {
     const appData = env.APPDATA || path.join(home, 'AppData', 'Roaming');
     configDir = dataDir = path.join(appData, 'Patchdeck');
+  } else if (platform === 'darwin') {
+    configDir = dataDir = path.join(home, 'Library', 'Application Support', 'Patchdeck');
   } else {
     const xdg = (key: string, fallback: string) => (env[key] ? env[key]! : path.join(home, fallback));
     configDir = path.join(xdg('XDG_CONFIG_HOME', '.config'), 'patchdeck');

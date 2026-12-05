@@ -23,6 +23,11 @@ class SystemFonts {
       // Windows 10/11 UI font; Cascadia ships with Windows 11 / Terminal, Consolas everywhere.
       return const SystemFonts(ui: 'Segoe UI', mono: 'Cascadia Mono', source: 'Windows');
     }
+    if (Platform.isMacOS) {
+      // Flutter already uses the system font (San Francisco) for the UI on
+      // macOS; Menlo is the monospace font every macOS ships.
+      return const SystemFonts(mono: 'Menlo', source: 'macOS');
+    }
     try {
       final desktop = (Platform.environment['XDG_CURRENT_DESKTOP'] ?? '').toLowerCase();
       String? ui, mono;

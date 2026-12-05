@@ -24,6 +24,7 @@ import 'left_panel.dart';
 import 'patch_tab_bar.dart';
 import 'search_bar.dart';
 import 'side_panel.dart';
+import '../common/platform_keys.dart';
 
 class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({super.key, required this.reviewId});
@@ -114,7 +115,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       ws.closeReferences();
       return true;
     }
-    if (!hk.isControlPressed || hk.isShiftPressed || hk.isAltPressed || hk.isMetaPressed) return false;
+    if (!isOnlyPrimaryModifierPressed) return false;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.keyF:
         // The diff (and so its search) is covered by the references panel.
@@ -309,7 +310,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     ),
                     const SizedBox(width: 6),
                     TitleBarIconButton(
-                      tooltip: 'Buscar (Ctrl+F)',
+                      tooltip: 'Buscar (${shortcutLabel('F')})',
                       icon: const Icon(Icons.search),
                       onPressed: ws.patches.isEmpty ? null : () => _openSearch(ws),
                     ),
@@ -326,14 +327,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     ),
                     TitleBarIconButton(
                       tooltip: ws.leftOpen
-                          ? 'Ocultar panel izquierdo (Ctrl+L)'
-                          : 'Mostrar contexto, comentarios y archivos (Ctrl+L)',
+                          ? 'Ocultar panel izquierdo (${shortcutLabel('L')})'
+                          : 'Mostrar contexto, comentarios y archivos (${shortcutLabel('L')})',
                       selected: ws.leftOpen,
                       icon: Icon(ws.leftOpen ? Icons.forum : Icons.forum_outlined),
                       onPressed: ws.toggleLeft,
                     ),
                     TitleBarIconButton(
-                      tooltip: ws.rightOpen ? 'Ocultar notas (Ctrl+R)' : 'Mostrar notas (Ctrl+R)',
+                      tooltip: ws.rightOpen ? 'Ocultar notas (${shortcutLabel('R')})' : 'Mostrar notas (${shortcutLabel('R')})',
                       selected: ws.rightOpen,
                       icon: Icon(ws.rightOpen ? Icons.sticky_note_2 : Icons.sticky_note_2_outlined),
                       onPressed: ws.toggleRight,

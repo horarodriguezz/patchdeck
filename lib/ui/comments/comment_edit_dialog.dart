@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../app_scope.dart';
 import '../../models/review.dart';
 import '../diff/label_picker.dart';
+import '../common/platform_keys.dart';
 
 /// Edits labels and text of a comment (anchors stay as they are).
 /// Pops `(labelIds, text)`.
@@ -36,7 +37,7 @@ class _CommentEditDialogState extends State<CommentEditDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.enter, control: true): _save},
+      bindings: {primaryActivator(LogicalKeyboardKey.enter): _save},
       child: AlertDialog(
         title: const Text('Editar comentario'),
         content: SizedBox(
@@ -67,7 +68,7 @@ class _CommentEditDialogState extends State<CommentEditDialog> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(onPressed: _save, child: const Text('Guardar  (Ctrl+Enter)')),
+          FilledButton(onPressed: _save, child: Text('Guardar  (${shortcutLabel('Enter')})')),
         ],
       ),
     );

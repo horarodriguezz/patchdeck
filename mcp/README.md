@@ -44,7 +44,7 @@ En `claude_desktop_config.json`:
 
 ### Otra ubicación de datos
 
-Por defecto usa las mismas rutas que la app (XDG en Linux, `%APPDATA%\Patchdeck` en Windows). Para otra carpeta:
+Por defecto usa las mismas rutas que la app (XDG en Linux, `%APPDATA%\Patchdeck` en Windows, `~/Library/Application Support/Patchdeck` en macOS). Para otra carpeta:
 `PATCHDECK_CONFIG_DIR` (donde está `settings.json`) y `PATCHDECK_DATA_DIR` (donde está `reviews/`).
 
 ## Herramientas

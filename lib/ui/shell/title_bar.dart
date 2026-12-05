@@ -34,9 +34,17 @@ class AppTopBar extends StatelessWidget {
               builder: (context, _) => AnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
+                // With the sidebar closed this bar is the leftmost one, so on
+                // macOS it leaves room for the native traffic lights.
                 child: shell.sidebarOpen
                     ? const SizedBox(width: 10)
-                    : const Padding(padding: EdgeInsets.only(left: 6, right: 6), child: ShellButtons()),
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MacTrafficLightsInset(),
+                          Padding(padding: EdgeInsets.only(left: 6, right: 6), child: ShellButtons()),
+                        ],
+                      ),
               ),
             ),
             // Title takes the free space (left-aligned) so actions and window

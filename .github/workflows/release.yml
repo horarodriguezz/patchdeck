@@ -71,8 +71,39 @@ jobs:
             PatchdeckSetup-*.exe
             patchdeck-*-windows-x64-portable.zip
 
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Release builds are universal (Apple Silicon + Intel).
+      - run: flutter build macos --release
+      - name: DMG + zip
+        run: |
+          V="${TAG#v}"
+          APP=build/macos/Build/Products/Release/Patchdeck.app
+          # Not notarized: ad-hoc signature only (see README → macOS).
+          codesign --force --deep --sign - "$APP"
+          mkdir -p dist/dmg
+          cp -R "$APP" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname "Patchdeck $V" -srcfolder dist/dmg -ov -format UDZO "patchdeck-$V-macos-universal.dmg"
+          ditto -c -k --keepParent "$APP" "patchdeck-$V-macos-universal.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            patchdeck-*-macos-universal.dmg
+            patchdeck-*-macos-universal.zip
+
   publish:
-    needs: [linux, windows]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

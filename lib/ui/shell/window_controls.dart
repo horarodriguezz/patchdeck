@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../common/platform_keys.dart';
+
 /// Moves the window when its empty parts are dragged and toggles maximize
 /// on double-click.
 ///
@@ -38,6 +40,20 @@ class WindowDragArea extends StatelessWidget {
 }
 
 bool get _desktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+
+/// Width kept free at the left of the title bar on macOS, where the native
+/// traffic lights (close / minimize / zoom) stay visible over the hidden
+/// title bar.
+const double kMacTrafficLightsWidth = 78;
+
+/// Space for the native traffic lights (macOS) at the left of a title bar.
+class MacTrafficLightsInset extends StatelessWidget {
+  const MacTrafficLightsInset({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      isMacOS ? const SizedBox(width: kMacTrafficLightsWidth) : const SizedBox.shrink();
+}
 
 /// Minimal minimize / maximize / close buttons for the custom title bar.
 class WindowControls extends StatefulWidget {
@@ -82,6 +98,8 @@ class _WindowControlsState extends State<WindowControls> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
+    // macOS keeps its native traffic lights (see MacTrafficLightsInset).
+    if (isMacOS) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

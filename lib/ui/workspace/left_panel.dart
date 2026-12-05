@@ -7,6 +7,7 @@ import '../common/glyphs.dart';
 import '../common/markdown_panel.dart';
 import 'files_tab.dart';
 import 'side_panel.dart';
+import '../common/platform_keys.dart';
 
 /// Left column: "Contexto" (free markdown), "Comentarios" (comments of the
 /// visible patches) and "Archivos" (file tree of the visible patches).
@@ -60,7 +61,7 @@ class LeftPanel extends StatelessWidget {
                 icon: Icons.account_tree_outlined,
                 glyph: GlyphKind.fileTree,
                 label: 'Archivos',
-                tooltip: 'Archivos (Ctrl+E)',
+                tooltip: 'Archivos (${shortcutLabel('E')})',
                 compact: compact,
                 selected: ws.leftTab == 2,
                 onTap: () => ws.setLeftTab(2),
@@ -85,7 +86,7 @@ class LeftPanel extends StatelessWidget {
             onPressed: () => ws.openLeftTab(1),
           ),
           IconButton(
-            tooltip: 'Archivos (Ctrl+E)',
+            tooltip: 'Archivos (${shortcutLabel('E')})',
             iconSize: 18,
             icon: const Glyph(GlyphKind.fileTree, size: 18, stroke: 1.5),
             onPressed: () => ws.openLeftTab(2),

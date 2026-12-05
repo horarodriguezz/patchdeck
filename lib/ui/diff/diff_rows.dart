@@ -10,6 +10,7 @@ import '../../models/review.dart';
 import '../../theme/diff_theme.dart';
 import '../comments/comment_card.dart';
 import '../common/label_chip.dart';
+import '../common/platform_keys.dart';
 
 class FileHeaderRow extends StatelessWidget {
   const FileHeaderRow({
@@ -286,7 +287,7 @@ class _FileCommentButton extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     final color = selected || commented ? primary : Theme.of(context).colorScheme.onSurfaceVariant;
     return Tooltip(
-      message: 'Comentar el archivo completo (Ctrl+clic lo agrega a la selección)',
+      message: 'Comentar el archivo completo ($additiveClickLabel lo agrega a la selección)',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),

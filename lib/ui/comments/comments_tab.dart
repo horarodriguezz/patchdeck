@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app_scope.dart';
 import '../../models/label.dart';
@@ -9,6 +8,7 @@ import '../../state/selection_controller.dart';
 import '../../state/workspace_controller.dart';
 import 'comment_actions.dart';
 import 'comment_card.dart';
+import '../common/platform_keys.dart';
 
 /// Comments of the patches currently on screen, grouped by patch and
 /// ordered by position. Clicking a comment scrolls the diff to it (Ctrl+click
@@ -77,8 +77,7 @@ class _CommentsTabState extends State<CommentsTab> {
               locations: describeLocations(c.anchors, patchNames: names, patchId: pid),
               alsoIn: others.isEmpty ? null : 'También en ${others.join(', ')}',
               onTap: () {
-                final hk = HardwareKeyboard.instance;
-                if (hk.isControlPressed || hk.isMetaPressed) {
+                if (isAdditiveClickModifierPressed) {
                   ws.openReferences(c.id);
                 } else {
                   _goTo(c, pid);

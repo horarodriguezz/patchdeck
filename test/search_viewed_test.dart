@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -147,6 +148,45 @@ void main() {
     expect(parts, ['const ', 'foo', ' = ', 'foo', ';']);
     final current = span.children![3] as TextSpan;
     expect(current.style!.backgroundColor, isNotNull);
+  });
+
+  testWidgets('macOS: the shortcuts use ⌘ (Ctrl does nothing) and the tooltips say so', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await _pumpWorkspace(tester, const Size(1440, 480));
+
+      Future<void> press(LogicalKeyboardKey mod, LogicalKeyboardKey k) async {
+        await tester.sendKeyDownEvent(mod);
+        await tester.sendKeyEvent(k);
+        await tester.sendKeyUpEvent(mod);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byTooltip('Ocultar notas (⌘R)'), findsOneWidget);
+      expect(find.byTooltip('Buscar (⌘F)'), findsOneWidget);
+      await press(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.keyR);
+      expect(find.byTooltip('Ocultar notas (⌘R)'), findsOneWidget, reason: 'Ctrl+R is not a shortcut on macOS');
+      await press(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyR);
+      expect(find.byTooltip('Mostrar notas (⌘R)'), findsOneWidget);
+      await press(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyL);
+      expect(find.byTooltip('Ocultar panel izquierdo (⌘L)'), findsOneWidget);
+
+      // ⌘F opens the search; ⌘G / ⇧⌘G step through the matches.
+      await press(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyF);
+      expect(find.text('Buscar en los patches visibles'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'return');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^1 de \d+$')), findsOneWidget);
+      await press(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyG);
+      expect(find.textContaining(RegExp(r'^2 de \d+$')), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await press(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyG);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(find.textContaining(RegExp(r'^1 de \d+$')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('Ctrl+F searches, Ctrl+L / Ctrl+R / Ctrl+E toggle panels, headers stick and can be marked viewed', (

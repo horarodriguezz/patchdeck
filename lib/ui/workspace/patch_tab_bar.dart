@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../models/review.dart';
 import '../../state/workspace_controller.dart';
+import '../common/platform_keys.dart';
 
 /// Tabs for the review's patches. Click shows a single patch; Ctrl+click
 /// toggles it into the side-by-side view.
@@ -43,7 +43,7 @@ class PatchTabBar extends StatelessWidget {
                 fileCount: workspace.model(patches[i].id)?.parsed.files.length,
                 onTap: () => workspace.showPatch(
                   patches[i].id,
-                  additive: HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed,
+                  additive: isAdditiveClickModifierPressed,
                 ),
                 onToggleSideBySide: () => workspace.showPatch(patches[i].id, additive: true),
                 onRename: () => onRename(patches[i]),
@@ -55,7 +55,7 @@ class PatchTabBar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
-                'Ctrl+clic: lado a lado',
+                '$additiveClickLabel: lado a lado',
                 style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
               ),
             ),

@@ -92,6 +92,7 @@ class _ReviewsSidebarState extends State<ReviewsSidebar> with SingleTickerProvid
           child: WindowDragArea(
             child: Row(
               children: [
+                const MacTrafficLightsInset(),
                 const SizedBox(width: 6),
                 const ShellButtons(),
                 const Spacer(),

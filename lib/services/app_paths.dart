@@ -7,6 +7,8 @@ import 'dart:io';
 /// * Reviews (data, can be big):     `$XDG_DATA_HOME/patchdeck/reviews/<id>.json`
 ///
 /// Windows: both under `%APPDATA%\Patchdeck\`.
+///
+/// macOS: both under `~/Library/Application Support/Patchdeck/`.
 class AppPaths {
   AppPaths({required this.configDir, required this.dataDir});
 
@@ -24,6 +26,11 @@ class AppPaths {
       return AppPaths(configDir: dir, dataDir: dir);
     }
     final home = env['HOME'] ?? Directory.current.path;
+    if (Platform.isMacOS) {
+      // ~/Library/Application Support/Patchdeck/settings.json and …/reviews/
+      final dir = Directory('$home/Library/Application Support/Patchdeck');
+      return AppPaths(configDir: dir, dataDir: dir);
+    }
     String xdg(String key, String fallback) {
       final v = env[key];
       return (v != null && v.isNotEmpty) ? v : '$home/$fallback';

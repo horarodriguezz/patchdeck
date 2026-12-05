@@ -51,10 +51,13 @@ test('plain diff -u and CRLF', () => {
   assert.equal(crlf.files[0]!.hunks[0]!.lines.length, 2);
 });
 
-test('paths follow XDG and Windows conventions', () => {
+test('paths follow XDG, Windows and macOS conventions', () => {
   const linux = pathsFromEnv({ HOME: '/home/u', XDG_DATA_HOME: '/data' }, 'linux');
   assert.equal(linux.settingsFile, '/home/u/.config/patchdeck/settings.json');
   assert.equal(linux.reviewFile('abc'), '/data/patchdeck/reviews/abc.json');
+  const mac = pathsFromEnv({ HOME: '/Users/u', XDG_DATA_HOME: '/ignored' }, 'darwin');
+  assert.equal(mac.settingsFile, path.join('/Users/u', 'Library', 'Application Support', 'Patchdeck', 'settings.json'));
+  assert.equal(mac.reviewsIndex, path.join('/Users/u', 'Library', 'Application Support', 'Patchdeck', 'reviews', 'index.json'));
   const over = pathsFromEnv({ HOME: '/h', PATCHDECK_DATA_DIR: '/x' }, 'linux');
   assert.equal(over.reviewsIndex, path.join('/x', 'reviews', 'index.json'));
 });
