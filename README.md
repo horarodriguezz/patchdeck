@@ -54,6 +54,10 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
 - **Comentarios**: al seleccionar aparece el editor; primero el input de **etiquetas** (escribe para filtrar,
   `Enter` agrega, `Backspace` quita), luego el texto. `Ctrl+Enter` guarda, `Esc` cancela. Un comentario aplica a
   todas las líneas seleccionadas de todos los archivos. Clic en un comentario para editarlo.
+- **Referencias de un comentario**: `Ctrl+clic` en un comentario (en el diff o en la pestaña Comentarios) abre,
+  sobre la zona central, un panel tipo "buscar referencias" con sólo las líneas a las que apunta, agrupadas por
+  patch y archivo (`⋯` entre tramos no contiguos). La cruz o `Esc` lo cierran y el diff queda exactamente donde
+  estaba; doble clic en una línea (o en el encabezado de un archivo) salta a ella en el diff y la resalta.
 - **Ocultar comentarios**: se pueden ocultar y volver a mostrar todos los de la review (barra superior), los de un
   archivo (contador en su encabezado) o uno solo (botón en la tarjeta). Oculto queda como una pastilla con sus
   etiquetas; clic en ella lo abre, y también se abre al ir a él desde el panel lateral. No se guarda con la review.
@@ -63,8 +67,8 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
   `{{commentTags}}`, `{{patchName}}`, con texto fijo libre entre ellas. "Copiar todos" los une con una línea en
   blanco. Los comentarios **denegados** nunca se copian.
 - **Denegar**: marca un comentario como descartado sin borrarlo; se muestra apagado y tachado en todos lados.
-- **Finalizar review**: resumen con estadísticas, filtro por etiqueta, todos los comentarios por patch con un
-  extracto del código al que apuntan, y acciones de editar / denegar / eliminar / copiar. Las notas y el contexto
+- **Finalizar review**: resumen con estadísticas, filtro por etiqueta, todos los comentarios por patch con
+  todas las líneas de código a las que apuntan, y acciones de editar / denegar / eliminar / copiar. Las notas y el contexto
   quedan a la derecha, editables. Desde ahí se copian todos los comentarios o la review completa en Markdown.
 - **Fuente del sistema**: la UI y el código usan las fuentes del escritorio (GNOME `gsettings`, KDE
   `kdeglobals`, o los alias `sans-serif` / `monospace` de fontconfig).

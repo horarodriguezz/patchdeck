@@ -16,6 +16,7 @@ import '../diff/comment_callbacks.dart';
 import '../diff/comment_composer.dart';
 import '../diff/panes_view.dart';
 import '../finalize/finalize_screen.dart';
+import '../references/references_panel.dart';
 import '../shell/title_bar.dart';
 
 import 'add_patch_dialog.dart';
@@ -99,14 +100,25 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   /// so they work wherever the focus is, including inside the text editors.
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent || _ws == null || _finalizing || !mounted) return false;
-    final hk = HardwareKeyboard.instance;
-    if (!hk.isControlPressed || hk.isShiftPressed || hk.isAltPressed || hk.isMetaPressed) return false;
     // Not while a dialog or menu is on top.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     final ws = _ws!;
+    final hk = HardwareKeyboard.instance;
+    // Esc closes the references panel, wherever the focus is.
+    if (ws.referencesOpen &&
+        e.logicalKey == LogicalKeyboardKey.escape &&
+        !hk.isControlPressed &&
+        !hk.isShiftPressed &&
+        !hk.isAltPressed &&
+        !hk.isMetaPressed) {
+      ws.closeReferences();
+      return true;
+    }
+    if (!hk.isControlPressed || hk.isShiftPressed || hk.isAltPressed || hk.isMetaPressed) return false;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.keyF:
-        if (ws.patches.isEmpty) return false;
+        // The diff (and so its search) is covered by the references panel.
+        if (ws.patches.isEmpty || ws.referencesOpen) return false;
         _openSearch(ws);
       case LogicalKeyboardKey.keyL:
         ws.toggleLeft();
@@ -115,7 +127,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       case LogicalKeyboardKey.keyE:
         ws.toggleLeftTab(2);
       case LogicalKeyboardKey.keyP:
-        if (!ws.openFileMenu()) return false;
+        if (ws.referencesOpen || !ws.openFileMenu()) return false;
       default:
         return false;
     }
@@ -374,7 +386,33 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
+  /// The diff area, with the references panel (Ctrl+click on a comment)
+  /// drawn over it. The diff stays mounted underneath, only inert, so
+  /// closing the panel leaves every pane (scroll, collapsed files, composer
+  /// text) exactly as it was.
   Widget _center(WorkspaceController ws, DiffMode mode) {
+    final refs = ws.referencesComment;
+    final covered = refs != null;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ExcludeFocus(
+            excluding: covered,
+            child: IgnorePointer(
+              ignoring: covered,
+              child: TickerMode(enabled: !covered, child: _diffArea(ws, mode)),
+            ),
+          ),
+        ),
+        if (refs != null)
+          Positioned.fill(
+            child: ReferencesPanel(key: const ValueKey('references'), workspace: ws, comment: refs),
+          ),
+      ],
+    );
+  }
+
+  Widget _diffArea(WorkspaceController ws, DiffMode mode) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

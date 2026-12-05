@@ -197,3 +197,52 @@ class _PlusHandle extends StatelessWidget {
     return const SizedBox.shrink();
   }
 }
+
+/// Highlight painted over a line right after jumping to it (double click in
+/// the references panel): holds for a moment, then fades out.
+class LineFlash extends StatefulWidget {
+  const LineFlash({super.key, required this.duration, required this.child});
+
+  final Duration duration;
+  final Widget child;
+
+  @override
+  State<LineFlash> createState() => _LineFlashState();
+}
+
+class _LineFlashState extends State<LineFlash> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)..forward();
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.35, 1, curve: Curves.easeOut),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return AnimatedBuilder(
+      animation: _fade,
+      child: widget.child,
+      builder: (context, child) {
+        final a = 1 - _fade.value;
+        if (a <= 0) return child!;
+        return DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.28 * a),
+            border: Border(
+              left: BorderSide(color: color.withValues(alpha: a), width: 3),
+            ),
+          ),
+          child: child,
+        );
+      },
+    );
+  }
+}

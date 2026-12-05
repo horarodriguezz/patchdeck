@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_scope.dart';
 import '../../models/label.dart';
@@ -10,8 +11,9 @@ import 'comment_actions.dart';
 import 'comment_card.dart';
 
 /// Comments of the patches currently on screen, grouped by patch and
-/// ordered by position. Clicking a comment scrolls the diff to it; the edit
-/// button opens it in the composer.
+/// ordered by position. Clicking a comment scrolls the diff to it (Ctrl+click
+/// opens its references panel instead); the edit button opens it in the
+/// composer.
 class CommentsTab extends StatefulWidget {
   const CommentsTab({super.key, required this.workspace, required this.selection});
 
@@ -74,7 +76,14 @@ class _CommentsTabState extends State<CommentsTab> {
               labels: [for (final id in c.labelIds) ?settings.labelById(id)],
               locations: describeLocations(c.anchors, patchNames: names, patchId: pid),
               alsoIn: others.isEmpty ? null : 'También en ${others.join(', ')}',
-              onTap: () => _goTo(c, pid),
+              onTap: () {
+                final hk = HardwareKeyboard.instance;
+                if (hk.isControlPressed || hk.isMetaPressed) {
+                  ws.openReferences(c.id);
+                } else {
+                  _goTo(c, pid);
+                }
+              },
               onCopy: () => actions.copyOne(c, patchId: pid),
               onCopyLocation: () => actions.copyLocation(c, patchId: pid),
               onToggleDismissed: () => actions.toggleDismissed(c),

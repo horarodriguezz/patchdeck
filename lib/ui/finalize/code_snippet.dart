@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../diff/diff_layout.dart';
-import '../../diff/diff_models.dart';
 import '../../state/patch_model.dart';
 import '../../theme/app_themes.dart';
 import '../../theme/diff_theme.dart';
-import '../diff/code_text.dart';
+import '../diff/static_code_line.dart';
 
-/// Read-only excerpt of the lines a comment points at, grouped by file.
+/// Read-only excerpt of every line a comment points at, grouped by file.
 /// Non-contiguous lines are separated by a "⋯" row.
 class CodeSnippet extends StatelessWidget {
-  const CodeSnippet({super.key, required this.model, required this.keys, this.maxLinesPerFile = 8});
+  const CodeSnippet({super.key, required this.model, required this.keys});
 
   final PatchModel model;
   final List<LineKey> keys;
-  final int maxLinesPerFile;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +46,7 @@ class CodeSnippet extends StatelessWidget {
         );
       }
       LineKey? prev;
-      for (final k in ks.take(maxLinesPerFile)) {
+      for (final k in ks) {
         if (prev != null && (prev.$3 != k.$3 || k.$4 - prev.$4 > 1)) {
           children.add(
             Container(
@@ -60,19 +58,8 @@ class CodeSnippet extends StatelessWidget {
             ),
           );
         }
-        children.add(_line(model.lineFor(k), style, t));
+        children.add(StaticCodeLine(line: model.lineFor(k), style: style, numberWidth: 44, height: 19));
         prev = k;
-      }
-      if (ks.length > maxLinesPerFile) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
-            child: Text(
-              '+${ks.length - maxLinesPerFile} líneas más',
-              style: style.copyWith(fontSize: 11, color: t.lineNoFg),
-            ),
-          ),
-        );
       }
     }
     return ClipRRect(
@@ -84,43 +71,6 @@ class CodeSnippet extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-      ),
-    );
-  }
-
-  Widget _line(DiffLine l, TextStyle style, DiffTheme t) {
-    final (bg, sign) = switch (l.kind) {
-      LineKind.add => (t.addBg, '+'),
-      LineKind.del => (t.delBg, '-'),
-      _ => (t.codeBg, ' '),
-    };
-    final no = l.newNo ?? l.oldNo;
-    return Container(
-      color: bg,
-      height: 19,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 44,
-            child: Text(
-              no == null ? '' : '$no',
-              textAlign: TextAlign.right,
-              style: style.copyWith(color: t.lineNoFg),
-            ),
-          ),
-          SizedBox(
-            width: 18,
-            child: Text(' $sign', style: style.copyWith(color: t.lineNoFg)),
-          ),
-          Expanded(
-            child: RichText(
-              text: buildCodeSpan(l, style.copyWith(color: t.codeFg), t.tokenColors),
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.clip,
-            ),
-          ),
-        ],
       ),
     );
   }

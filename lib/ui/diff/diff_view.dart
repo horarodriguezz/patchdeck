@@ -698,6 +698,15 @@ class _DiffViewState extends State<DiffView> {
             labels: labels,
             summary: _commentSummary(c),
             indent: codeIndent,
+            // Ctrl+click: the comment's references panel; plain click: edit.
+            onTap: () {
+              final hk = HardwareKeyboard.instance;
+              if (hk.isControlPressed || hk.isMetaPressed) {
+                widget.workspace.openReferences(c.id);
+              } else {
+                widget.callbacks.edit(c);
+              }
+            },
             onEdit: () => widget.callbacks.edit(c),
             onDelete: () => widget.callbacks.delete(c),
             onCopy: () => widget.callbacks.copy(c, widget.model.id),
@@ -708,63 +717,78 @@ class _DiffViewState extends State<DiffView> {
         case RowKind.line:
           final hunk = widget.model.parsed.files[row.file].hunks[row.hunk];
           final pid = widget.model.id;
+          final flash = widget.workspace.flashKey;
+          // The line just jumped to (references panel) is highlighted for a moment.
+          Widget flashed(Widget cell, bool on) => on
+              ? LineFlash(
+                  key: ValueKey(widget.workspace.flashVersion),
+                  duration: WorkspaceController.flashDuration,
+                  child: cell,
+                )
+              : cell;
           if (unified) {
             final key = (pid, row.file, row.hunk, row.a);
-            return LineCell(
-              line: hunk.lines[row.a],
-              side: Side.left,
-              showOld: true,
-              showNew: true,
-              selected: widget.selection.isSelected(key),
-              commented: commented.contains(key),
-              numberWidth: numberWidth,
-              codeStyle: codeStyle,
-              onGutterDown: (s) => _beginSelection(i, s),
-              hOffset: _hx,
-              marks: search.marksFor(key),
-              textSelection: _selFor(i, Side.left),
+            return flashed(
+              LineCell(
+                line: hunk.lines[row.a],
+                side: Side.left,
+                showOld: true,
+                showNew: true,
+                selected: widget.selection.isSelected(key),
+                commented: commented.contains(key),
+                numberWidth: numberWidth,
+                codeStyle: codeStyle,
+                onGutterDown: (s) => _beginSelection(i, s),
+                hOffset: _hx,
+                marks: search.marksFor(key),
+                textSelection: _selFor(i, Side.left),
+              ),
+              flash != null && flash == key,
             );
           }
           final lk = row.a >= 0 ? (pid, row.file, row.hunk, row.a) : null;
           final rk = row.b >= 0 ? (pid, row.file, row.hunk, row.b) : null;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: LineCell(
-                  line: row.a >= 0 ? hunk.lines[row.a] : null,
-                  side: Side.left,
-                  showOld: true,
-                  showNew: false,
-                  selected: lk != null && widget.selection.isSelected(lk),
-                  commented: lk != null && commented.contains(lk),
-                  numberWidth: numberWidth,
-                  codeStyle: codeStyle,
-                  onGutterDown: (s) => _beginSelection(i, s),
-                  hOffset: _hx,
-                  marks: lk == null ? null : search.marksFor(lk),
-                  textSelection: _selFor(i, Side.left),
+          return flashed(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: LineCell(
+                    line: row.a >= 0 ? hunk.lines[row.a] : null,
+                    side: Side.left,
+                    showOld: true,
+                    showNew: false,
+                    selected: lk != null && widget.selection.isSelected(lk),
+                    commented: lk != null && commented.contains(lk),
+                    numberWidth: numberWidth,
+                    codeStyle: codeStyle,
+                    onGutterDown: (s) => _beginSelection(i, s),
+                    hOffset: _hx,
+                    marks: lk == null ? null : search.marksFor(lk),
+                    textSelection: _selFor(i, Side.left),
+                  ),
                 ),
-              ),
-              SizedBox(width: 1, child: ColoredBox(color: dividerColor)),
-              Expanded(
-                child: LineCell(
-                  line: row.b >= 0 ? hunk.lines[row.b] : null,
-                  side: Side.right,
-                  showOld: false,
-                  showNew: true,
-                  selected: rk != null && widget.selection.isSelected(rk),
-                  commented: rk != null && commented.contains(rk),
-                  numberWidth: numberWidth,
-                  codeStyle: codeStyle,
-                  onGutterDown: (s) => _beginSelection(i, s),
-                  hOffset: _hx,
-                  // A context line appears on both sides; highlight it once.
-                  marks: rk == null || rk == lk ? null : search.marksFor(rk),
-                  textSelection: _selFor(i, Side.right),
+                SizedBox(width: 1, child: ColoredBox(color: dividerColor)),
+                Expanded(
+                  child: LineCell(
+                    line: row.b >= 0 ? hunk.lines[row.b] : null,
+                    side: Side.right,
+                    showOld: false,
+                    showNew: true,
+                    selected: rk != null && widget.selection.isSelected(rk),
+                    commented: rk != null && commented.contains(rk),
+                    numberWidth: numberWidth,
+                    codeStyle: codeStyle,
+                    onGutterDown: (s) => _beginSelection(i, s),
+                    hOffset: _hx,
+                    // A context line appears on both sides; highlight it once.
+                    marks: rk == null || rk == lk ? null : search.marksFor(rk),
+                    textSelection: _selFor(i, Side.right),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            flash != null && (flash == lk || flash == rk),
           );
       }
     }

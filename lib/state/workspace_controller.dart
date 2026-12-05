@@ -65,6 +65,15 @@ class WorkspaceController extends ChangeNotifier {
   bool _pendingRevealIfNeeded = false;
   String? _pendingRevealComment;
 
+  /// Comment whose references panel covers the diff area (null = closed).
+  /// View state: not saved with the review.
+  String? _referencesCommentId;
+
+  /// Line briefly highlighted after a jump (see [reveal]'s `flash`).
+  LineKey? _flashKey;
+  int _flashVersion = 0;
+  Timer? _flashTimer;
+
   // ---------------------------------------------------------------- patches
 
   List<PatchEntry> get patches => review.patches;
@@ -337,8 +346,7 @@ class WorkspaceController extends ChangeNotifier {
   /// Same as [toggleAllComments] for the comments of one file.
   void toggleFileComments(String patchId, String path) => _toggleCards(_cards(patchId: patchId, path: path));
 
-  void toggleCommentHidden(String patchId, String path, String commentId) =>
-      _toggleCards({(patchId, path, commentId)});
+  void toggleCommentHidden(String patchId, String path, String commentId) => _toggleCards({(patchId, path, commentId)});
 
   void _toggleCards(Set<CommentCardKey> cards) {
     if (cards.isEmpty) return;
@@ -456,7 +464,20 @@ class WorkspaceController extends ChangeNotifier {
   /// screen; with [commentId] it scrolls to that comment's inline card.
   /// [commentId] or [showComment] (which keeps scrolling to the line) also
   /// open the comment's card in that file if it was hidden.
-  void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment}) {
+  ///
+  /// Navigating into the diff closes the references panel; with [flash] the
+  /// line is highlighted for a moment once it is on screen.
+  void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment, bool flash = false}) {
+    _referencesCommentId = null;
+    if (flash && !k.isFile) {
+      _flashKey = k;
+      _flashVersion++;
+      _flashTimer?.cancel();
+      _flashTimer = Timer(flashDuration + const Duration(milliseconds: 600), () {
+        _flashKey = null;
+        if (!_disposed) notifyListeners();
+      });
+    }
     final open = commentId ?? showComment;
     final path = _models[k.$1]?.parsed.files[k.$2].path;
     if (open != null && path != null && _hiddenCards.remove((k.$1, path, open))) _hiddenChanged();
@@ -469,6 +490,40 @@ class WorkspaceController extends ChangeNotifier {
     _pendingReveal = k;
     _pendingRevealIfNeeded = ifNeeded;
     _pendingRevealComment = commentId;
+    notifyListeners();
+  }
+
+  /// How long the highlight of a [reveal] with `flash` takes to fade out.
+  static const Duration flashDuration = Duration(milliseconds: 1400);
+
+  /// The line being highlighted after a jump, if any.
+  LineKey? get flashKey => _flashKey;
+
+  /// Changes with every new flash (restarts the fade on the same line).
+  int get flashVersion => _flashVersion;
+
+  // ---------------------------------------------------- references panel
+
+  /// The comment shown in the references panel, if it is open and still exists.
+  ReviewComment? get referencesComment {
+    final id = _referencesCommentId;
+    return id == null ? null : comment(id);
+  }
+
+  bool get referencesOpen => referencesComment != null;
+
+  /// Opens (or switches) the references panel over the diff area.
+  void openReferences(String commentId) {
+    if (_referencesCommentId == commentId) return;
+    _referencesCommentId = commentId;
+    notifyListeners();
+  }
+
+  /// Closes the panel; the panes under it were never touched, so they stay
+  /// where they were.
+  void closeReferences() {
+    if (_referencesCommentId == null) return;
+    _referencesCommentId = null;
     notifyListeners();
   }
 
@@ -656,6 +711,7 @@ class WorkspaceController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _external?.cancel();
+    _flashTimer?.cancel();
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
       repo.save(review);

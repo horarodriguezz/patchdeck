@@ -59,8 +59,62 @@ class FileHeaderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final header = FileHeaderBar(
+      file: file,
+      elevation: sticky ? 2 : 0,
+      onTap: onToggle,
+      leading: Icon(
+        collapsed ? Icons.chevron_right : Icons.expand_more,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      beforeStats: [
+        if (commentCount > 0) ...[
+          _HideCommentsButton(count: commentCount, hidden: commentsHidden, onTap: onToggleComments),
+          const SizedBox(width: 10),
+        ],
+      ],
+      afterStats: [
+        const SizedBox(width: 8),
+        _FileCommentButton(selected: commentSelected, commented: hasFileComment, onTap: onComment),
+        const SizedBox(width: 6),
+        _ViewedToggle(viewed: viewed, onChanged: onViewedChanged),
+      ],
+    );
+    if (sticky) return SizedBox(height: boxHeight, child: header);
+    return Padding(
+      padding: const EdgeInsets.only(top: topGap),
+      child: header,
+    );
+  }
+}
+
+/// The visual part of a file header: path, copy-path button, status badge
+/// and +/− stats, with slots for the controls around them. Shared by the
+/// diff ([FileHeaderRow]) and the references panel.
+class FileHeaderBar extends StatelessWidget {
+  const FileHeaderBar({
+    super.key,
+    required this.file,
+    this.leading,
+    this.beforeStats = const [],
+    this.afterStats = const [],
+    this.onTap,
+    this.onDoubleTap,
+    this.elevation = 0,
+  });
+
+  final DiffFile file;
+  final Widget? leading;
+  final List<Widget> beforeStats;
+  final List<Widget> afterStats;
+  final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
+  final double elevation;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.diffTheme;
-    final theme = Theme.of(context);
     final (statusText, statusColor) = switch (file.status) {
       FileStatus.added => ('nuevo', const Color(0xFF57AB5A)),
       FileStatus.deleted => ('eliminado', const Color(0xFFE5534B)),
@@ -68,25 +122,21 @@ class FileHeaderRow extends StatelessWidget {
       FileStatus.copied => ('copiado', const Color(0xFF539BF5)),
       FileStatus.modified => ('', Colors.transparent),
     };
-    final header = Material(
+    return Material(
       color: t.fileHeaderBg,
-      elevation: sticky ? 2 : 0,
+      elevation: elevation,
       shape: Border(
         top: BorderSide(color: t.border),
         bottom: BorderSide(color: t.border),
       ),
       child: InkWell(
-        onTap: onToggle,
+        onTap: onTap,
+        onDoubleTap: onDoubleTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
-              Icon(
-                collapsed ? Icons.chevron_right : Icons.expand_more,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
+              if (leading != null) ...[leading!, const SizedBox(width: 6)],
               Expanded(
                 child: Row(
                   children: [
@@ -114,10 +164,7 @@ class FileHeaderRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (commentCount > 0) ...[
-                _HideCommentsButton(count: commentCount, hidden: commentsHidden, onTap: onToggleComments),
-                const SizedBox(width: 10),
-              ],
+              ...beforeStats,
               Text(
                 '+${file.additions}',
                 style: const TextStyle(color: Color(0xFF57AB5A), fontSize: 12, fontWeight: FontWeight.w600),
@@ -127,19 +174,11 @@ class FileHeaderRow extends StatelessWidget {
                 '−${file.deletions}',
                 style: const TextStyle(color: Color(0xFFE5534B), fontSize: 12, fontWeight: FontWeight.w600),
               ),
-              const SizedBox(width: 8),
-              _FileCommentButton(selected: commentSelected, commented: hasFileComment, onTap: onComment),
-              const SizedBox(width: 6),
-              _ViewedToggle(viewed: viewed, onChanged: onViewedChanged),
+              ...afterStats,
             ],
           ),
         ),
       ),
-    );
-    if (sticky) return SizedBox(height: boxHeight, child: header);
-    return Padding(
-      padding: const EdgeInsets.only(top: topGap),
-      child: header,
     );
   }
 }
@@ -404,6 +443,7 @@ class CommentRow extends StatelessWidget {
     required this.comment,
     required this.labels,
     required this.summary,
+    required this.onTap,
     required this.onEdit,
     required this.onDelete,
     required this.onCopy,
@@ -416,6 +456,9 @@ class CommentRow extends StatelessWidget {
   final ReviewComment comment;
   final List<ReviewLabel> labels;
   final String summary;
+
+  /// Click on the card (the caller tells plain clicks from Ctrl+clicks).
+  final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onCopy;
@@ -478,7 +521,7 @@ class CommentRow extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: onEdit,
+              onTap: onTap,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
