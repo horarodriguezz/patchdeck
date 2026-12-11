@@ -14,6 +14,7 @@ import '../common/dialogs.dart';
 import '../common/markdown_panel.dart';
 import '../diff/comment_callbacks.dart';
 import '../diff/comment_composer.dart';
+import '../diagrams/diagrams_view.dart';
 import '../diff/panes_view.dart';
 import '../finalize/finalize_screen.dart';
 import '../references/references_panel.dart';
@@ -105,22 +106,25 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     final ws = _ws!;
     final hk = HardwareKeyboard.instance;
-    // Esc closes the references panel, wherever the focus is.
-    if (ws.referencesOpen &&
+    // Esc closes the diagrams view, else the references panel, wherever the
+    // focus is.
+    if ((ws.diagramsOpen || ws.referencesOpen) &&
         e.logicalKey == LogicalKeyboardKey.escape &&
         !hk.isControlPressed &&
         !hk.isShiftPressed &&
         !hk.isAltPressed &&
         !hk.isMetaPressed) {
-      ws.closeReferences();
+      ws.diagramsOpen ? ws.closeDiagrams() : ws.closeReferences();
       return true;
     }
     if (!isOnlyPrimaryModifierPressed) return false;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.keyF:
         // The diff (and so its search) is covered by the references panel.
-        if (ws.patches.isEmpty || ws.referencesOpen) return false;
+        if (ws.patches.isEmpty || ws.referencesOpen || ws.diagramsOpen) return false;
         _openSearch(ws);
+      case LogicalKeyboardKey.keyD:
+        ws.toggleDiagrams();
       case LogicalKeyboardKey.keyL:
         ws.toggleLeft();
       case LogicalKeyboardKey.keyR:
@@ -128,7 +132,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       case LogicalKeyboardKey.keyE:
         ws.toggleLeftTab(2);
       case LogicalKeyboardKey.keyP:
-        if (ws.referencesOpen || !ws.openFileMenu()) return false;
+        if (ws.referencesOpen || ws.diagramsOpen || !ws.openFileMenu()) return false;
       default:
         return false;
     }
@@ -326,6 +330,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       onPressed: _copyMarkdown,
                     ),
                     TitleBarIconButton(
+                      tooltip: ws.diagramsOpen
+                          ? 'Ocultar diagramas (${shortcutLabel('D')})'
+                          : 'Diagramas de flujo y de secuencia (${shortcutLabel('D')})',
+                      selected: ws.diagramsOpen,
+                      icon: Icon(ws.diagramsOpen ? Icons.schema : Icons.schema_outlined),
+                      onPressed: ws.toggleDiagrams,
+                    ),
+                    TitleBarIconButton(
                       tooltip: ws.leftOpen
                           ? 'Ocultar panel izquierdo (${shortcutLabel('L')})'
                           : 'Mostrar contexto, comentarios y archivos (${shortcutLabel('L')})',
@@ -356,8 +368,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      LeftPanel(workspace: ws, selection: _selection),
-                      Expanded(child: _center(ws, mode)),
+                      Expanded(child: _main(ws, mode)),
                       SidePanel(
                         header: const PanelTitle(icon: Icons.sticky_note_2_outlined, title: 'Notas'),
                         rail: SimpleRail(
@@ -384,6 +395,36 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Left panel and diff area, with the diagrams view drawn over both. As
+  /// with the references panel, what is underneath stays mounted (only
+  /// inert), and the notes on the right remain editable.
+  Widget _main(WorkspaceController ws, DiffMode mode) {
+    final covered = ws.diagramsOpen;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ExcludeFocus(
+            excluding: covered,
+            child: IgnorePointer(
+              ignoring: covered,
+              child: TickerMode(
+                enabled: !covered,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LeftPanel(workspace: ws, selection: _selection),
+                    Expanded(child: _center(ws, mode)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (covered) Positioned.fill(child: DiagramsView(key: const ValueKey('diagrams'), workspace: ws)),
+      ],
     );
   }
 

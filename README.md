@@ -34,7 +34,7 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
     vista dividida, de un solo lado), doble clic selecciona una palabra y triple clic la línea. `Ctrl+C` o clic
     derecho → *Copiar*. Con una selección de una línea, `Ctrl+F` la usa como búsqueda y salta a esa coincidencia.
     `Ctrl+A` selecciona todo el código del archivo enfocado (el último en que se hizo clic).
-  - **Atajos de paneles**: `Ctrl+L` abre/cierra el panel izquierdo, `Ctrl+R` el derecho (notas) y `Ctrl+E` abre
+  - **Atajos de paneles**: `Ctrl+L` abre/cierra el panel izquierdo, `Ctrl+R` el derecho (notas), `Ctrl+D` los diagramas y `Ctrl+E` abre
     el izquierdo directamente en *Archivos* (otra vez lo cierra). Funcionan aunque el foco esté en un editor.
   - **Copiar ruta**: el icono junto al nombre de cada archivo copia su ruta relativa.
   - **Encabezados de archivo fijos (sticky)**: al hacer scroll el encabezado del archivo actual queda arriba; el
@@ -58,6 +58,23 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
   sobre la zona central, un panel tipo "buscar referencias" con sólo las líneas a las que apunta, agrupadas por
   patch y archivo (`⋯` entre tramos no contiguos). La cruz o `Esc` lo cierran y el diff queda exactamente donde
   estaba; doble clic en una línea (o en el encabezado de un archivo) salta a ella en el diff y la resalta.
+- **Diagramas** (`Ctrl+D` o el botón de diagramas de la barra superior): para ver cómo está estructurado el código
+  (servicios, módulos, archivos, funciones y sus dependencias) o cómo funciona un flujo. Dos tipos, escritos en
+  sintaxis [Mermaid](https://mermaid.js.org) y dibujados por la app (sin navegador ni conexión):
+  - **Diagrama de flujo** (`flowchart TD|LR|BT|RL` / `graph …`): nodos con forma (rectángulo, redondeado, estadio,
+    subrutina, base de datos, círculo, rombo, hexágono, paralelogramo, trapecio, bandera), flechas `-->`, `---`,
+    `-.->`, `==>`, `--x`, `--o`, `<-->` con etiquetas, cadenas `A --> B --> C`, `A & B --> C`, `subgraph … end`
+    anidados y colores con `classDef` / `class` / `style`.
+  - **Diagrama de secuencia** (`sequenceDiagram`): `participant` / `actor` con alias, mensajes `->>`, `-->>`, `->`,
+    `-x`, `-)`…, activaciones (`+` / `-`, `activate`), notas (`left of`, `right of`, `over A,B`), bloques `loop`,
+    `alt` / `else`, `opt`, `par` / `and`, `critical`, `break`, `rect` y `autonumber`.
+
+  La vista se abre **sobre el contexto y el diff** (que quedan intactos debajo) y deja las **notas** a la derecha,
+  editables, para anotar mientras se miran los diagramas. Es sólo gráfica: cada diagrama es una pestaña; arrastrar
+  mueve, la rueda hace zoom y *Ajustar* lo encuadra. El código Mermaid se edita en un panel *Código* (oculto por
+  defecto) con vista previa al instante; lo que no entiende se lista bajo el dibujo, que muestra el resto. Menú ⋯:
+  renombrar, duplicar, copiar el código o eliminar. `Esc` cierra. Se guardan con la review y "Copiar review" los
+  incluye como bloques ```` ```mermaid ````. Claude puede crearlos con el servidor MCP.
 - **Ocultar comentarios**: se pueden ocultar y volver a mostrar todos los de la review (barra superior), los de un
   archivo (contador en su encabezado) o uno solo (botón en la tarjeta). Oculto queda como una pastilla con sus
   etiquetas; clic en ella lo abre, y también se abre al ir a él desde el panel lateral. No se guarda con la review.
@@ -78,7 +95,7 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
 - **Estética sobria** tipo shadcn: superficies neutras, bordes de 1 px, sin sombras ni efectos de Material.
   Se ve igual en Linux, Windows y macOS (Flutter dibuja toda la interfaz; sólo cambia la fuente del sistema).
   En macOS la barra de título conserva los botones nativos (cerrar / minimizar / zoom).
-- **Atajos en macOS**: donde este README dice `Ctrl`, en Mac es `⌘` (`⌘F`, `⌘L`, `⌘R`, `⌘E`, `⌘P`,
+- **Atajos en macOS**: donde este README dice `Ctrl`, en Mac es `⌘` (`⌘F`, `⌘L`, `⌘R`, `⌘E`, `⌘D`, `⌘P`,
   `⌘Enter`, `⌘A`, `⌘C`, `⌘+clic`…). En la búsqueda también funcionan `⌘G` / `⇧⌘G`. Los tooltips y
   textos de ayuda de la app ya muestran el atajo de cada sistema.
 
@@ -87,12 +104,14 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
 | ![](docs/screenshots/side-by-side.png) | ![](docs/screenshots/composer.png) |
 | **Pestaña de comentarios** | **Finalizar review** |
 | ![](docs/screenshots/comments-tab.png) | ![](docs/screenshots/finalize.png) |
+| **Diagrama de flujo** | **Diagrama de secuencia** |
+| ![](docs/screenshots/diagram-flow.png) | ![](docs/screenshots/diagram-sequence.png) |
 
 ## Claude (MCP)
 
 En [`mcp/`](mcp/README.md) hay un servidor MCP para que Claude maneje Patchdeck: leer reviews y patches, dejar
-comentarios con etiquetas anclados a líneas, editar contexto y notas, marcar archivos como vistos y crear, editar,
-reordenar o eliminar etiquetas. La app abierta recarga sola esos cambios, sin perder lo que tengas sin guardar.
+comentarios con etiquetas anclados a líneas, editar contexto y notas, marcar archivos como vistos, crear, editar,
+reordenar o eliminar etiquetas y dibujar **diagramas** de flujo o de secuencia de cómo funciona el código. La app abierta recarga sola esos cambios, sin perder lo que tengas sin guardar.
 
 ```bash
 cd mcp && npm install && npm run build
@@ -184,10 +203,11 @@ son atómicas (archivo temporal + `rename`) y con debounce.
 lib/
   models/      Review, PatchEntry, ReviewComment, LineAnchor, ReviewLabel, AppSettings
   diff/        diff_parser (unified diff → modelo), syntax (tokenizer JS/TS/CSS), diff_layout (filas virtualizadas)
+  diagrams/    parsers de Mermaid (flowchart, sequenceDiagram) y sus layouts, en Dart puro
   services/    rutas XDG, JSON atómico, repositorios de settings y reviews
   state/       controllers (settings, reviews, workspace, selección), PatchModel, export Markdown
   theme/       temas y DiffTheme (ThemeExtension con colores de diff y sintaxis)
-  ui/          shell/ (sidebar, barra de título), settings/, workspace/, diff/, comments/, finalize/, common/
+  ui/          shell/ (sidebar, barra de título), settings/, workspace/, diff/, comments/, finalize/, diagrams/, common/
 mcp/           servidor MCP (TypeScript) que lee y escribe los mismos archivos
 ```
 
@@ -201,6 +221,11 @@ mcp/           servidor MCP (TypeScript) que lee y escribe los mismos archivos
   Los panes lado a lado también se virtualizan horizontalmente.
 - El layout se cachea y sólo se recalcula al cambiar modo, fuente, archivos colapsados o comentarios.
 - Los comentarios se anclan por `(patch, archivo, línea vieja/nueva)`, no por índice, para que sean estables.
+- **Diagramas** sin WebView: el código Mermaid se parsea y se distribuye en Dart (`lib/diagrams/`) y se pinta con
+  `CustomPainter`. Los diagramas de flujo usan un layout por capas (estilo Sugiyama): ciclos invertidos, rangos por
+  camino más largo, nodos ficticios para aristas largas y etiquetas, orden por baricentro que mantiene juntos los
+  subgraphs, y posiciones por regresión isotónica hacia los vecinos. El MCP valida con un port de los parsers
+  (`mcp/src/mermaid.ts`).
 - Líneas gigantes (bundles minificados) se truncan a 2000 caracteres en pantalla.
 
 Probado con un patch de ~3.7 MB / 100k líneas / 200 archivos.

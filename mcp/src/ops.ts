@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs';
 
 import { filePath, parsePatch, type DiffFile, type DiffLine, type ParsedPatch } from './diff.js';
 import { describeLocations, exportAllCommentsText, exportReviewMarkdown, renderPatch } from './format.js';
+import { checkDiagram, type DiagramCheck } from './mermaid.js';
 import {
   defaultCopyTemplate,
   formatColor,
@@ -16,6 +17,7 @@ import {
   UserError,
   type AnchorJson,
   type CommentJson,
+  type DiagramJson,
   type LabelJson,
   type PatchJson,
   type ReviewJson,
@@ -385,6 +387,7 @@ export class Patchdeck {
         };
       }),
       comments: r.comments.map((c) => this.commentView(r, c, all)),
+      diagrams: (r.diagrams ?? []).map((d) => ({ id: d.id, title: d.title, kind: checkDiagram(d.source).kind })),
     };
   }
 
@@ -566,6 +569,71 @@ export class Patchdeck {
     return { deleted: input.comment_id };
   }
 
+  // ----------------------------------------------------------- diagrams
+
+  /** Accepts an id or a title (exact, else a unique partial match; case-insensitive). */
+  findDiagram(r: ReviewJson, ref: string): DiagramJson {
+    const list = r.diagrams ?? [];
+    const byId = list.find((d) => d.id === ref);
+    if (byId) return byId;
+    const q = ref.trim().toLowerCase();
+    const exact = list.filter((d) => d.title.trim().toLowerCase() === q);
+    const matches = exact.length ? exact : list.filter((d) => d.title.toLowerCase().includes(q));
+    if (matches.length === 1) return matches[0]!;
+    const known = list.map((d) => `${d.id} ("${d.title}")`).join(', ') || 'ninguno';
+    if (matches.length > 1) throw new UserError(`"${ref}" coincide con varios diagramas: ${known}`);
+    throw new UserError(`No hay un diagrama "${ref}". Diagramas: ${known}`);
+  }
+
+  async listDiagrams(input: { review: string }) {
+    const r = await this.store.loadReview(await this.resolveReviewId(input.review));
+    return (r.diagrams ?? []).map((d) => diagramView(d));
+  }
+
+  async getDiagram(input: { review: string; diagram: string }) {
+    const r = await this.store.loadReview(await this.resolveReviewId(input.review));
+    const d = this.findDiagram(r, input.diagram);
+    return { ...diagramView(d), source: d.source };
+  }
+
+  async addDiagram(input: { review: string; title: string; source: string; allow_issues?: boolean }) {
+    const check = validated(input.source, input.allow_issues);
+    const title = input.title.trim();
+    if (!title) throw new UserError('El título no puede estar vacío.');
+    const id = await this.resolveReviewId(input.review);
+    const { result } = await this.store.mutateReview(id, (r) => {
+      const now = nowIso();
+      const d: DiagramJson = { id: newId(), title, source: input.source, createdAt: now, updatedAt: now };
+      (r.diagrams ??= []).push(d);
+      return d;
+    });
+    return diagramView(result, check);
+  }
+
+  async updateDiagram(input: { review: string; diagram: string; title?: string; source?: string; allow_issues?: boolean }) {
+    const check = input.source !== undefined ? validated(input.source, input.allow_issues) : undefined;
+    if (input.title !== undefined && !input.title.trim()) throw new UserError('El título no puede quedar vacío.');
+    const id = await this.resolveReviewId(input.review);
+    const { result } = await this.store.mutateReview(id, (r) => {
+      const d = this.findDiagram(r, input.diagram);
+      if (input.title !== undefined) d.title = input.title.trim();
+      if (input.source !== undefined) d.source = input.source;
+      d.updatedAt = nowIso();
+      return d;
+    });
+    return diagramView(result, check);
+  }
+
+  async deleteDiagram(input: { review: string; diagram: string }) {
+    const id = await this.resolveReviewId(input.review);
+    const { result } = await this.store.mutateReview(id, (r) => {
+      const d = this.findDiagram(r, input.diagram);
+      r.diagrams = (r.diagrams ?? []).filter((x) => x.id !== d.id);
+      return d;
+    });
+    return { deleted: result.id, title: result.title };
+  }
+
   async exportReview(input: { review: string; format?: 'markdown' | 'comments' }) {
     const r = await this.store.loadReview(await this.resolveReviewId(input.review));
     const settings = await this.store.loadSettings();
@@ -575,6 +643,37 @@ export class Patchdeck {
     }
     return exportReviewMarkdown(r, label);
   }
+}
+
+function diagramView(d: DiagramJson, check: DiagramCheck = checkDiagram(d.source)) {
+  return {
+    id: d.id,
+    title: d.title,
+    kind: check.kind,
+    contains: check.summary,
+    ...(check.issues.length ? { issues: check.issues.map((i) => `Línea ${i.line}: ${i.message}`) } : {}),
+    updatedAt: d.updatedAt,
+  };
+}
+
+/** Rejects a source the app could not draw cleanly (unless allowed). */
+function validated(source: string, allowIssues: boolean | undefined): DiagramCheck {
+  if (!source.trim()) throw new UserError('El código del diagrama está vacío.');
+  const check = checkDiagram(source);
+  if (check.kind === 'unknown') {
+    throw new UserError(
+      'La primera línea debe ser "flowchart TD" / "flowchart LR" (o graph …) para un diagrama de flujo, o ' +
+        '"sequenceDiagram" para uno de secuencia. Otros tipos de Mermaid no se dibujan.',
+    );
+  }
+  if (check.issues.length && !allowIssues) {
+    throw new UserError(
+      'La app no entiende parte del diagrama (no se guardó):\n' +
+        check.issues.map((i) => `- Línea ${i.line}: ${i.message}`).join('\n') +
+        '\nCorrígelo o pasa allow_issues=true para guardarlo igual (la app dibuja lo que entiende y lista los problemas).',
+    );
+  }
+  return check;
 }
 
 function hunkRanges(f: DiffFile): string {

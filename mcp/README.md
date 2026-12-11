@@ -2,7 +2,7 @@
 
 Servidor [MCP](https://modelcontextprotocol.io) para que Claude (Claude Code, Claude Desktop o cualquier cliente MCP)
 maneje Patchdeck: leer reviews y patches, dejar comentarios anclados a líneas con etiquetas, editar contexto y
-notas, marcar archivos como vistos y administrar las etiquetas.
+notas, marcar archivos como vistos, administrar las etiquetas y dibujar diagramas de flujo o de secuencia.
 
 Trabaja directamente sobre los archivos de Patchdeck (los mismos que usa la app, ver *Dónde se guardan los datos*
 en el README principal). **La app no necesita estar abierta**; si lo está, recarga sola lo que escribe el servidor:
@@ -62,13 +62,16 @@ Por defecto usa las mismas rutas que la app (XDG en Linux, `%APPDATA%\Patchdeck`
 | `add_comment` | Comentario sobre líneas, rangos o archivos completos, en uno o varios archivos/patches, con etiquetas |
 | `update_comment` | Editar texto, etiquetas (`labels`, `add_labels`, `remove_labels`), ubicación o *denegar* |
 | `delete_comment` | Eliminar un comentario |
+| `list_diagrams` / `get_diagram` | Diagramas de la vista *Diagramas* (tipo, tamaño, problemas) y su código Mermaid |
+| `add_diagram` | Diagrama de flujo (`flowchart`/`graph`) o de secuencia (`sequenceDiagram`) en Mermaid; se valida como lo lee la app |
+| `update_diagram` / `delete_diagram` | Cambiar título o código de un diagrama, o eliminarlo |
 | `export_review` | La review en Markdown ("Copiar review") o los comentarios con tu plantilla ("Copiar todos") |
 | `list_labels` | Etiquetas en el orden de la app; con `include_usage` cuenta cuántos comentarios usan cada una |
 | `create_label` / `update_label` | Crear o editar etiquetas (título, descripción, color `#RRGGBB`) |
 | `delete_label` | Eliminar una etiqueta; con `remove_from_comments` también se quita de los comentarios |
 | `reorder_labels` | Cambiar el orden de las etiquetas |
 
-Las reviews se pueden nombrar por id o por título, los patches por su nombre (`A`, `B`, …) y las etiquetas por
+Las reviews y los diagramas se pueden nombrar por id o por título, los patches por su nombre (`A`, `B`, …) y las etiquetas por
 título o id. Si una línea no está en el patch, el error dice qué rangos son válidos.
 
 No hay herramientas para borrar reviews ni patches; eso queda en la app.
@@ -80,6 +83,15 @@ No hay herramientas para borrar reviews ni patches; eso queda en la app.
   diff en un archivo y usa `add_patch` con `file_path`.)
 - *"Crea una etiqueta «refactor» verde y pásale los comentarios de nit que hablen de estructura."*
 - *"Exporta la review en Markdown."*
+- *"Dibuja en la review «PR 128» cómo se relacionan los servicios que toca el patch, y un diagrama de secuencia del
+  checkout."* (La vista *Diagramas* es sólo gráfica: las explicaciones van a las notas.)
+
+### Diagramas
+
+`add_diagram` y `update_diagram` revisan el código con un port de los parsers de la app (`src/mermaid.ts`): si una
+línea no se entendería, no se guarda y el error dice cuál y por qué (con `allow_issues: true` se guarda igual; la
+app dibuja lo que entiende y lista el resto). Sólo se dibujan `flowchart`/`graph` y `sequenceDiagram`; la
+descripción de la herramienta lista la sintaxis admitida.
 
 ## Cómo convive con la app
 
@@ -97,4 +109,6 @@ npm test   # compila y corre los tests (node:test), incluido uno de punta a punt
 ```
 
 `src/diff.ts` y `src/format.ts` son ports de `lib/diff/diff_parser.dart` y `lib/state/comment_format.dart` /
-`review_export.dart`: si cambia la numeración de líneas o el formato de copiado en la app, hay que actualizarlos.
+`review_export.dart`, y `src/mermaid.ts` de los parsers de `lib/diagrams/`: si cambia la numeración de líneas, el
+formato de copiado o la sintaxis de diagramas admitida en la app, hay que actualizarlos (los tests de paridad
+usan las mismas entradas en `test/diagrams_test.dart` y `mcp/test/ops.test.ts`).

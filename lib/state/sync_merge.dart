@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/app_settings.dart';
+import '../models/diagram.dart';
 import '../models/label.dart';
 import '../models/review.dart';
 
@@ -20,6 +21,7 @@ class ReviewSnapshot {
       notes = r.notesMarkdown,
       patches = {for (final p in r.patches) p.id: p},
       comments = {for (final c in r.comments) c.id: c},
+      diagrams = {for (final d in r.diagrams) d.id: d},
       viewed = Set.of(r.viewedFiles);
 
   final String title;
@@ -27,12 +29,14 @@ class ReviewSnapshot {
   final String notes;
   final Map<String, PatchEntry> patches;
   final Map<String, ReviewComment> comments;
+  final Map<String, ReviewDiagram> diagrams;
   final Set<String> viewed;
 }
 
 String _json(Object? o) => jsonEncode(o);
 
 bool _sameComment(ReviewComment a, ReviewComment b) => identical(a, b) || _json(a.toJson()) == _json(b.toJson());
+bool _sameDiagram(ReviewDiagram a, ReviewDiagram b) => identical(a, b) || (a.title == b.title && a.source == b.source);
 bool _samePatch(PatchEntry a, PatchEntry b) => identical(a, b) || (a.name == b.name && a.raw == b.raw);
 
 /// Merges [remote] into [local] (in place).
@@ -68,6 +72,18 @@ void mergeReviewInto(Review local, ReviewSnapshot base, Review remote) {
   local.comments
     ..clear()
     ..addAll(comments);
+
+  final diagrams = _mergeById<ReviewDiagram>(
+    base: base.diagrams,
+    local: local.diagrams,
+    remote: remote.diagrams,
+    idOf: (d) => d.id,
+    same: _sameDiagram,
+    resolve: (l, r) => r.updatedAt.isAfter(l.updatedAt) ? r : l,
+  );
+  local.diagrams
+    ..clear()
+    ..addAll(diagrams);
 
   final addedRemotely = remote.viewedFiles.difference(base.viewed);
   final removedRemotely = base.viewed.difference(remote.viewedFiles);

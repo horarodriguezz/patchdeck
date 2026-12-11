@@ -34,6 +34,16 @@ export interface PatchJson {
   [k: string]: unknown;
 }
 
+export interface DiagramJson {
+  id: string;
+  title: string;
+  /** Mermaid source: a `flowchart` / `graph` or a `sequenceDiagram`. */
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+  [k: string]: unknown;
+}
+
 export interface ReviewJson {
   version: number;
   id: string;
@@ -45,6 +55,7 @@ export interface ReviewJson {
   patches: PatchJson[];
   comments: CommentJson[];
   viewed?: string[];
+  diagrams?: DiagramJson[];
   [k: string]: unknown;
 }
 
@@ -170,6 +181,7 @@ function normalizeReview(j: Record<string, unknown>): ReviewJson {
   const now = nowIso();
   const patches = Array.isArray(j.patches) ? (j.patches as Record<string, unknown>[]) : [];
   const comments = Array.isArray(j.comments) ? (j.comments as Record<string, unknown>[]) : [];
+  const diagrams = Array.isArray(j.diagrams) ? (j.diagrams as Record<string, unknown>[]) : [];
   return {
     ...j,
     version: typeof j.version === 'number' ? j.version : 1,
@@ -195,13 +207,22 @@ function normalizeReview(j: Record<string, unknown>): ReviewJson {
       createdAt: str(c.createdAt, now),
       updatedAt: str(c.updatedAt, now),
     })),
+    diagrams: diagrams.map((d) => ({
+      ...d,
+      id: str(d.id),
+      title: str(d.title, 'Diagrama'),
+      source: str(d.source),
+      createdAt: str(d.createdAt, now),
+      updatedAt: str(d.updatedAt, now),
+    })),
   };
 }
 
-/** What `Review.toJson` writes; drops an empty `viewed` like the app does. */
+/** What `Review.toJson` writes; drops an empty `viewed` / `diagrams` like the app does. */
 function serializeReview(r: ReviewJson): ReviewJson {
   const out: ReviewJson = { ...r, comments: r.comments.map(serializeComment) };
   if (!out.viewed || out.viewed.length === 0) delete out.viewed;
+  if (!out.diagrams || out.diagrams.length === 0) delete out.diagrams;
   return out;
 }
 

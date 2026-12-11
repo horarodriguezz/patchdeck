@@ -50,6 +50,12 @@ String exportReviewMarkdown(Review review, ReviewLabel? Function(String) labelBy
     }
     b.writeln();
   }
+  if (review.diagrams.isNotEmpty) {
+    b.writeln('## Diagramas\n');
+    for (final d in review.diagrams) {
+      b.writeln('### ${d.title}\n\n```mermaid\n${d.source.trim()}\n```\n');
+    }
+  }
   if (review.notesMarkdown.trim().isNotEmpty) {
     b.writeln('## Notas\n\n${review.notesMarkdown.trim()}\n');
   }

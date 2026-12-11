@@ -1,3 +1,5 @@
+import 'diagram.dart';
+
 /// A pointer to a concrete line of a concrete patch (or, with neither line
 /// number set, to the whole file).
 ///
@@ -124,9 +126,11 @@ class Review {
     List<PatchEntry>? patches,
     List<ReviewComment>? comments,
     Set<String>? viewedFiles,
+    List<ReviewDiagram>? diagrams,
   }) : patches = patches ?? [],
        comments = comments ?? [],
-       viewedFiles = viewedFiles ?? {};
+       viewedFiles = viewedFiles ?? {},
+       diagrams = diagrams ?? [];
 
   final String id;
   String title;
@@ -139,6 +143,9 @@ class Review {
 
   /// Files marked as "visto", keyed by [viewedKey] (`patchId|path`).
   final Set<String> viewedFiles;
+
+  /// Mermaid diagrams (flowcharts and sequence diagrams) of the "Diagramas" view.
+  final List<ReviewDiagram> diagrams;
 
   static String viewedKey(String patchId, String path) => '$patchId|$path';
 
@@ -162,6 +169,7 @@ class Review {
     'patches': [for (final p in patches) p.toJson()],
     'comments': [for (final c in comments) c.toJson()],
     if (viewedFiles.isNotEmpty) 'viewed': viewedFiles.toList(),
+    if (diagrams.isNotEmpty) 'diagrams': [for (final d in diagrams) d.toJson()],
   };
 
   factory Review.fromJson(Map<String, dynamic> j) => Review(
@@ -178,6 +186,9 @@ class Review {
       for (final c in (j['comments'] as List? ?? const [])) ReviewComment.fromJson((c as Map).cast<String, dynamic>()),
     ],
     viewedFiles: {for (final v in (j['viewed'] as List? ?? const [])) v as String},
+    diagrams: [
+      for (final d in (j['diagrams'] as List? ?? const [])) ReviewDiagram.fromJson((d as Map).cast<String, dynamic>()),
+    ],
   );
 }
 

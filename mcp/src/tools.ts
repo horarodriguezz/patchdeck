@@ -62,8 +62,9 @@ export function registerTools(server: McpServer, pd: Patchdeck): void {
     {
       title: 'Ver review',
       description:
-        'Detalle de una review: contexto y notas (Markdown), patches con su lista de archivos (+/-, visto, comentarios) ' +
-        'y todos los comentarios con etiquetas y ubicación. No incluye el código: usa get_patch.',
+        'Detalle de una review: contexto y notas (Markdown), patches con su lista de archivos (+/-, visto, comentarios), ' +
+        'todos los comentarios con etiquetas y ubicación, y los diagramas (id, título, tipo). No incluye el código: ' +
+        'usa get_patch (y get_diagram para el de un diagrama).',
       inputSchema: { review },
       annotations: readOnly,
     },
@@ -240,12 +241,94 @@ export function registerTools(server: McpServer, pd: Patchdeck): void {
     {
       title: 'Exportar review',
       description:
-        '"markdown": la review completa (contexto, comentarios por patch, notas) como "Copiar review". ' +
+        '"markdown": la review completa (contexto, comentarios por patch, diagramas como bloques mermaid, notas) como "Copiar review". ' +
         '"comments": los comentarios activos con la plantilla de copiado de Configuración, como "Copiar todos".',
       inputSchema: { review, format: z.enum(['markdown', 'comments']).optional() },
       annotations: readOnly,
     },
     wrap((a) => pd.exportReview(a)),
+  );
+
+  // ------------------------------------------------------------ diagrams
+
+  const diagram = z.string().describe('Id del diagrama o su título (también vale un fragmento único).');
+  const source = z
+    .string()
+    .describe(
+      'Código Mermaid. Diagrama de flujo: "flowchart TD|LR|BT|RL" (o graph …) con nodos A[rect], A(redondeado), ' +
+        'A([estadio]), A[[subrutina]], A[(base de datos)], A((círculo)), A{rombo}, A{{hexágono}}, A[/entrada/], ' +
+        'A>bandera]; flechas -->, ---, -.->, ==>, --x, --o, <-->, etiquetas -->|texto| o -- texto -->, cadenas ' +
+        'A --> B --> C, A & B --> C, subgraph id [Título] … end, classDef/class/style (fill, stroke, color) y %% ' +
+        'comentarios. Diagrama de secuencia: "sequenceDiagram" con participant/actor X as Nombre, mensajes ->, ->>, ' +
+        '-->, -->>, -x, --x, -), --), activación con +/- o activate/deactivate, Note left of|right of|over A[,B]: ' +
+        'texto, bloques loop/alt/else/opt/par/and/critical/option/break/rect … end y autonumber. Saltos de línea ' +
+        'en etiquetas con <br>.',
+    );
+  const allowIssues = z
+    .boolean()
+    .optional()
+    .describe('Guardar aunque la app no entienda alguna línea (por defecto se rechaza y se listan los problemas).');
+
+  server.registerTool(
+    'list_diagrams',
+    {
+      title: 'Listar diagramas',
+      description:
+        'Diagramas de la vista "Diagramas" de una review (id, título, tipo, tamaño y problemas si los hay), en el orden de sus pestañas.',
+      inputSchema: { review },
+      annotations: readOnly,
+    },
+    wrap((a) => pd.listDiagrams(a)),
+  );
+
+  server.registerTool(
+    'get_diagram',
+    {
+      title: 'Ver diagrama',
+      description: 'Código Mermaid de un diagrama de la review, con su tipo y los problemas que la app encontraría.',
+      inputSchema: { review, diagram },
+      annotations: readOnly,
+    },
+    wrap((a) => pd.getDiagram(a)),
+  );
+
+  server.registerTool(
+    'add_diagram',
+    {
+      title: 'Agregar diagrama',
+      description:
+        'Agrega un diagrama a la vista "Diagramas" de la review, que la app dibuja como gráfico (sin texto alrededor): ' +
+        'un diagrama de flujo para mostrar cómo se estructura el código (servicios, módulos, archivos, funciones y ' +
+        'sus dependencias) o uno de secuencia para mostrar cómo funciona un flujo (quién llama a quién y en qué ' +
+        'orden). Las explicaciones van en las notas o el contexto (update_review), no en el diagrama. La vista ' +
+        'se abre con el botón de diagramas de la barra superior (Ctrl+D) y queda sobre el contexto y el diff, con ' +
+        'las notas editables al lado. Si la app no entendería alguna línea, no se guarda y el error dice cuál.',
+      inputSchema: { review, title: z.string().describe('Nombre de la pestaña.'), source, allow_issues: allowIssues },
+      annotations: write,
+    },
+    wrap((a) => pd.addDiagram(a)),
+  );
+
+  server.registerTool(
+    'update_diagram',
+    {
+      title: 'Editar diagrama',
+      description: 'Cambia el título o reemplaza el código Mermaid de un diagrama (se valida igual que en add_diagram).',
+      inputSchema: { review, diagram, title: z.string().optional(), source: source.optional(), allow_issues: allowIssues },
+      annotations: write,
+    },
+    wrap((a) => pd.updateDiagram(a)),
+  );
+
+  server.registerTool(
+    'delete_diagram',
+    {
+      title: 'Eliminar diagrama',
+      description: 'Elimina un diagrama de la review.',
+      inputSchema: { review, diagram },
+      annotations: destructive,
+    },
+    wrap((a) => pd.deleteDiagram(a)),
   );
 
   // -------------------------------------------------------------- labels

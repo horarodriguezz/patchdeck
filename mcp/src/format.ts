@@ -133,6 +133,11 @@ export function exportReviewMarkdown(r: ReviewJson, labelById: LabelById): strin
     }
     b += '\n';
   }
+  const diagrams = r.diagrams ?? [];
+  if (diagrams.length) {
+    b += '## Diagramas\n\n';
+    for (const d of diagrams) b += `### ${d.title}\n\n\`\`\`mermaid\n${d.source.trim()}\n\`\`\`\n\n`;
+  }
   if (r.notes.trim()) b += `## Notas\n\n${r.notes.trim()}\n\n`;
   return b;
 }

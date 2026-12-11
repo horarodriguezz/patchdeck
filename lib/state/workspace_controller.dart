@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../diff/diff_layout.dart';
 import '../diff/diff_parser.dart';
 import '../models/app_settings.dart';
+import '../models/diagram.dart';
 import '../models/ids.dart';
 import '../models/review.dart';
 import '../services/review_repository.dart';
@@ -68,6 +70,11 @@ class WorkspaceController extends ChangeNotifier {
   /// Comment whose references panel covers the diff area (null = closed).
   /// View state: not saved with the review.
   String? _referencesCommentId;
+
+  /// The "Diagramas" view covers the left panel and the diff (the notes stay
+  /// usable). View state: not saved with the review.
+  bool _diagramsOpen = false;
+  String? _selectedDiagramId;
 
   /// Line briefly highlighted after a jump (see [reveal]'s `flash`).
   LineKey? _flashKey;
@@ -527,6 +534,94 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // -------------------------------------------------------------- diagrams
+
+  List<ReviewDiagram> get diagrams => review.diagrams;
+  bool get diagramsOpen => _diagramsOpen;
+
+  ReviewDiagram? diagram(String id) {
+    for (final d in review.diagrams) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
+  /// The diagram on screen: the selected one, else the first.
+  ReviewDiagram? get selectedDiagram {
+    final id = _selectedDiagramId;
+    return (id == null ? null : diagram(id)) ?? review.diagrams.firstOrNull;
+  }
+
+  void toggleDiagrams() => _diagramsOpen ? closeDiagrams() : openDiagrams();
+
+  void openDiagrams({String? select}) {
+    if (select != null && diagram(select) != null) _selectedDiagramId = select;
+    if (_diagramsOpen && select == null) return;
+    _diagramsOpen = true;
+    notifyListeners();
+  }
+
+  void closeDiagrams() {
+    if (!_diagramsOpen) return;
+    _diagramsOpen = false;
+    notifyListeners();
+  }
+
+  void selectDiagram(String id) {
+    if (_selectedDiagramId == id) return;
+    _selectedDiagramId = id;
+    notifyListeners();
+  }
+
+  ReviewDiagram addDiagram(String title, String source) {
+    final now = DateTime.now();
+    final d = ReviewDiagram(
+      id: newId(),
+      title: title.trim().isEmpty ? 'Diagrama ${review.diagrams.length + 1}' : title.trim(),
+      source: source,
+      createdAt: now,
+      updatedAt: now,
+    );
+    review.diagrams.add(d);
+    _selectedDiagramId = d.id;
+    _changed();
+    return d;
+  }
+
+  void renameDiagram(String id, String title) {
+    final i = review.diagrams.indexWhere((d) => d.id == id);
+    if (i < 0 || title.trim().isEmpty) return;
+    review.diagrams[i] = review.diagrams[i].copyWith(title: title.trim());
+    _changed();
+  }
+
+  /// Saves the source while it is being typed. The editor renders its own
+  /// text, so listeners are only told when the kind (tab icon) changes.
+  void setDiagramSource(String id, String source) {
+    final i = review.diagrams.indexWhere((d) => d.id == id);
+    if (i < 0 || review.diagrams[i].source == source) return;
+    final before = review.diagrams[i].kind;
+    review.diagrams[i] = review.diagrams[i].copyWith(source: source);
+    if (review.diagrams[i].kind != before) notifyListeners();
+    _scheduleSave();
+  }
+
+  void deleteDiagram(String id) {
+    final i = review.diagrams.indexWhere((d) => d.id == id);
+    if (i < 0) return;
+    review.diagrams.removeAt(i);
+    if (_selectedDiagramId == id) {
+      _selectedDiagramId = review.diagrams.isEmpty ? null : review.diagrams[math.min(i, review.diagrams.length - 1)].id;
+    }
+    _changed();
+  }
+
+  void reorderDiagram(int oldIndex, int newIndex) {
+    if (newIndex > oldIndex) newIndex--;
+    review.diagrams.insert(newIndex, review.diagrams.removeAt(oldIndex));
+    _changed();
+  }
+
   (LineKey, bool, String?)? takeReveal(String patchId) {
     final k = _pendingReveal;
     if (k == null || k.$1 != patchId) return null;
@@ -627,7 +722,16 @@ class WorkspaceController extends ChangeNotifier {
   /// without reopening it, and unsaved local edits are kept.
   void applyExternal(Review fresh) {
     final viewedBefore = Set.of(review.viewedFiles);
+    final diagramsBefore = {for (final d in review.diagrams) d.id: d.updatedAt};
     mergeReviewInto(review, _base, fresh);
+    // A diagram added or changed elsewhere (e.g. by Claude) is brought to
+    // the front, so it shows up as soon as the view is opened.
+    ReviewDiagram? touched;
+    for (final d in review.diagrams) {
+      final before = diagramsBefore[d.id];
+      if (before == null || d.updatedAt.isAfter(before)) touched = d;
+    }
+    if (touched != null) _selectedDiagramId = touched.id;
     _base = ReviewSnapshot.of(fresh);
     _syncPatches();
     _syncViewedCollapse(viewedBefore);

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { filePath, parsePatch } from '../src/diff.js';
 import { lineRanges } from '../src/format.js';
+import { checkDiagram, diagramKindOf } from '../src/mermaid.js';
 import { nextPatchName, Patchdeck } from '../src/ops.js';
 import { makePaths, pathsFromEnv } from '../src/paths.js';
 import { Store, UserError } from '../src/store.js';
@@ -234,4 +235,94 @@ test('unknown fields written by the app survive a round trip', async () => {
   await fs.writeFile(file, JSON.stringify(j));
   await pd.updateReview({ review: id, title: 'y' });
   assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).futureField, { a: 1 });
+});
+
+test('mermaid checks match the app parsers', () => {
+  const flow = checkDiagram(
+    [
+      'flowchart LR',
+      '  A[Start] --> B{Is it?}',
+      '  B -->|Yes| C(Round) --> D([Stadium])',
+      '  B -- No --> E[(DB)]',
+      '  E -.-> F((Circle)) ==> G{{Hex}}',
+      '  F --- H[/In/] & I[\\Out\\]',
+      '  J>Flag] --x K[[Sub]]',
+      '  L["quoted [x] text"] --o M[/trap\\]',
+      '  user-service --> db-main; db-main --> cache %% trailing',
+      '  subgraph api [API]',
+      '    x:::hot --> y',
+      '  end',
+      '  classDef hot fill:#f96',
+    ].join('\n'),
+  );
+  assert.deepEqual(flow.issues, []);
+  assert.equal(flow.kind, 'flowchart');
+  assert.deepEqual(flow.summary, { nodes: 18, edges: 13, subgraphs: 1 });
+
+  const bad = checkDiagram('flowchart TD\n  A --> B\n  A -->\n  end\n  C --> D');
+  assert.deepEqual(bad.issues.map((i) => i.line), [3, 4]);
+
+  const seq = checkDiagram(
+    [
+      'sequenceDiagram',
+      '  autonumber',
+      '  participant C as Cliente',
+      '  actor U as Usuario',
+      '  C->>+API: POST /login',
+      '  DB-->>API: fila',
+      '  Note over API,DB: transacción',
+      '  alt ok',
+      '    API--xC: 401',
+      '  else error',
+      '    C-)C: poll',
+      '  end',
+      '  API-->>-C: fin',
+    ].join('\n'),
+  );
+  assert.deepEqual(seq.issues, []);
+  assert.deepEqual(seq.summary, { participants: 4, messages: 5, notes: 1, blocks: 1 });
+  assert.deepEqual(
+    checkDiagram('sequenceDiagram\n  A->>B: ok\n  esto no\n  end\n  else x').issues.map((i) => i.line),
+    [3, 4, 5],
+  );
+  assert.equal(checkDiagram('classDiagram\n  A <|-- B').kind, 'unknown');
+  assert.equal(diagramKindOf('%% x\n---\ntitle: t\n---\ngraph TD'), 'flowchart');
+});
+
+test('diagrams: add, validate, update, export, delete', async () => {
+  const { paths, pd } = await setup();
+  const { id } = await pd.createReview({ title: 'Diagramas' });
+
+  await assert.rejects(pd.addDiagram({ review: id, title: 'x', source: 'pie\n  "a": 1' }), /primera línea/);
+  await assert.rejects(pd.addDiagram({ review: id, title: 'x', source: 'flowchart TD\n  A -->' }), /Línea 2: Falta un nodo/);
+  assert.equal((await pd.listDiagrams({ review: id })).length, 0, 'nothing saved when rejected');
+
+  const flow = await pd.addDiagram({ review: id, title: 'Capas', source: 'flowchart TD\n  A[UI] --> B[API] --> C[(DB)]' });
+  assert.equal(flow.kind, 'flowchart');
+  assert.equal(flow.contains.nodes, 3);
+  const forced = await pd.addDiagram({ review: id, title: 'Login', source: 'sequenceDiagram\n  A->>B: hola\n  ???', allow_issues: true });
+  assert.deepEqual(forced.issues, ['Línea 3: No entiendo "???"']);
+
+  // On disk, as the app reads it.
+  const json = JSON.parse(await fs.readFile(paths.reviewFile(id), 'utf8'));
+  assert.deepEqual(
+    json.diagrams.map((d: { title: string; source: string }) => d.title),
+    ['Capas', 'Login'],
+  );
+  assert.match(json.diagrams[0].createdAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}$/);
+
+  const up = await pd.updateDiagram({ review: id, diagram: 'login', source: 'sequenceDiagram\n  A->>B: hola' });
+  assert.equal(up.issues, undefined);
+  assert.equal(up.contains.messages, 1);
+  assert.equal((await pd.getDiagram({ review: id, diagram: up.id })).source, 'sequenceDiagram\n  A->>B: hola');
+  assert.deepEqual((await pd.getReview(id)).diagrams.map((d) => d.kind), ['flowchart', 'sequence']);
+
+  const md = await pd.exportReview({ review: id });
+  assert.match(md, /## Diagramas\n\n### Capas\n\n```mermaid\nflowchart TD\n {2}A\[UI\]/);
+
+  await pd.deleteDiagram({ review: id, diagram: 'Capas' });
+  await pd.deleteDiagram({ review: id, diagram: up.id });
+  await assert.rejects(pd.getDiagram({ review: id, diagram: 'Capas' }), /No hay un diagrama/);
+  // Like the app: no empty "diagrams" key.
+  assert.equal(JSON.parse(await fs.readFile(paths.reviewFile(id), 'utf8')).diagrams, undefined);
 });
