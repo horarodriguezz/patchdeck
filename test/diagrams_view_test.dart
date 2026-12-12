@@ -69,7 +69,7 @@ Future<(ReviewRepository, WorkspaceController)> _pump(WidgetTester tester, {List
 }
 
 void main() {
-  testWidgets('the diagrams view covers context and diff, keeps the notes usable and saves', (tester) async {
+  testWidgets('the diagrams view covers only the diff, keeps context and notes usable and saves', (tester) async {
     final (repo, ws) = await _pump(tester);
 
     await tester.tap(find.byTooltip('Diagramas de flujo y de secuencia (Ctrl+D)'));
@@ -78,9 +78,9 @@ void main() {
     expect(view, findsOneWidget);
     expect(find.text('Esta review no tiene diagramas'), findsOneWidget);
 
-    // Over the left panel and the diff, not over the notes.
+    // Over the diff only: the left panel and the notes stay beside it.
     final viewRect = tester.getRect(view);
-    expect(viewRect.left, tester.getRect(find.byType(LeftPanel)).left);
+    expect(viewRect.left, greaterThanOrEqualTo(tester.getRect(find.byType(LeftPanel)).right));
     expect(viewRect.right, lessThanOrEqualTo(tester.getRect(find.text('Notas').first).left));
     // What is underneath stays mounted.
     expect(find.byType(DiffView), findsOneWidget);
@@ -124,6 +124,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(view, findsOneWidget);
     expect(find.text('Flujo 1'), findsOneWidget);
+
+    // The left panel stays usable: open "Archivos" and jump to a file, which
+    // closes the diagrams to show it in the diff.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(view, findsOneWidget);
+    final fileInTree = find.descendant(of: find.byType(LeftPanel), matching: find.text('greet.ts'));
+    expect(fileInTree, findsOneWidget);
+    await tester.tap(fileInTree);
+    await tester.pumpAndSettle();
+    expect(view, findsNothing);
+    expect(ws.diagramsOpen, isFalse);
+    ws.openDiagrams();
+    await tester.pumpAndSettle();
 
     // What gets written to disk.
     await tester.runAsync(() => repo.save(ws.review));

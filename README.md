@@ -69,8 +69,9 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
     `-x`, `-)`…, activaciones (`+` / `-`, `activate`), notas (`left of`, `right of`, `over A,B`), bloques `loop`,
     `alt` / `else`, `opt`, `par` / `and`, `critical`, `break`, `rect` y `autonumber`.
 
-  La vista se abre **sobre el contexto y el diff** (que quedan intactos debajo) y deja las **notas** a la derecha,
-  editables, para anotar mientras se miran los diagramas. Es sólo gráfica: cada diagrama es una pestaña; arrastrar
+  La vista se abre **sobre el diff** (que queda intacto debajo) y deja al lado la columna de **contexto /
+  comentarios / archivos** y las **notas**, editables, para anotar mientras se miran los diagramas. Ir a una línea
+  o a un archivo desde la columna izquierda la cierra y muestra el diff. Es sólo gráfica: cada diagrama es una pestaña; arrastrar
   mueve, la rueda hace zoom y *Ajustar* lo encuadra. El código Mermaid se edita en un panel *Código* (oculto por
   defecto) con vista previa al instante; lo que no entiende se lista bajo el dibujo, que muestra el resto. Menú ⋯:
   renombrar, duplicar, copiar el código o eliminar. `Esc` cierra. Se guardan con la review y "Copiar review" los

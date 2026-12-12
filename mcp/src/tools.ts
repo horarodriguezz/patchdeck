@@ -301,8 +301,8 @@ export function registerTools(server: McpServer, pd: Patchdeck): void {
         'un diagrama de flujo para mostrar cómo se estructura el código (servicios, módulos, archivos, funciones y ' +
         'sus dependencias) o uno de secuencia para mostrar cómo funciona un flujo (quién llama a quién y en qué ' +
         'orden). Las explicaciones van en las notas o el contexto (update_review), no en el diagrama. La vista ' +
-        'se abre con el botón de diagramas de la barra superior (Ctrl+D) y queda sobre el contexto y el diff, con ' +
-        'las notas editables al lado. Si la app no entendería alguna línea, no se guarda y el error dice cuál.',
+        'se abre con el botón de diagramas de la barra superior (Ctrl+D) y queda sobre el diff, con el contexto ' +
+        'y las notas editables al lado. Si la app no entendería alguna línea, no se guarda y el error dice cuál.',
       inputSchema: { review, title: z.string().describe('Nombre de la pestaña.'), source, allow_issues: allowIssues },
       annotations: write,
     },

@@ -368,7 +368,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: _main(ws, mode)),
+                      LeftPanel(workspace: ws, selection: _selection),
+                      Expanded(child: _center(ws, mode)),
                       SidePanel(
                         header: const PanelTitle(icon: Icons.sticky_note_2_outlined, title: 'Notas'),
                         rail: SimpleRail(
@@ -398,61 +399,34 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  /// Left panel and diff area, with the diagrams view drawn over both. As
-  /// with the references panel, what is underneath stays mounted (only
-  /// inert), and the notes on the right remain editable.
-  Widget _main(WorkspaceController ws, DiffMode mode) {
-    final covered = ws.diagramsOpen;
+  /// The diff area, with the references panel (Ctrl+click on a comment) and
+  /// the diagrams view drawn over it. What is underneath stays mounted, only
+  /// inert, so closing them leaves every pane (scroll, collapsed files,
+  /// composer text) exactly as it was. The left panel and the notes stay
+  /// usable beside them.
+  Widget _center(WorkspaceController ws, DiffMode mode) {
+    final refs = ws.referencesComment;
+    final diagrams = ws.diagramsOpen;
     return Stack(
       children: [
-        Positioned.fill(
-          child: ExcludeFocus(
-            excluding: covered,
-            child: IgnorePointer(
-              ignoring: covered,
-              child: TickerMode(
-                enabled: !covered,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    LeftPanel(workspace: ws, selection: _selection),
-                    Expanded(child: _center(ws, mode)),
-                  ],
-                ),
-              ),
-            ),
+        Positioned.fill(child: _inert(refs != null || diagrams, _diffArea(ws, mode))),
+        if (refs != null)
+          Positioned.fill(
+            child: _inert(diagrams, ReferencesPanel(key: const ValueKey('references'), workspace: ws, comment: refs)),
           ),
-        ),
-        if (covered) Positioned.fill(child: DiagramsView(key: const ValueKey('diagrams'), workspace: ws)),
+        if (diagrams) Positioned.fill(child: DiagramsView(key: const ValueKey('diagrams'), workspace: ws)),
       ],
     );
   }
 
-  /// The diff area, with the references panel (Ctrl+click on a comment)
-  /// drawn over it. The diff stays mounted underneath, only inert, so
-  /// closing the panel leaves every pane (scroll, collapsed files, composer
-  /// text) exactly as it was.
-  Widget _center(WorkspaceController ws, DiffMode mode) {
-    final refs = ws.referencesComment;
-    final covered = refs != null;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ExcludeFocus(
-            excluding: covered,
-            child: IgnorePointer(
-              ignoring: covered,
-              child: TickerMode(enabled: !covered, child: _diffArea(ws, mode)),
-            ),
-          ),
-        ),
-        if (refs != null)
-          Positioned.fill(
-            child: ReferencesPanel(key: const ValueKey('references'), workspace: ws, comment: refs),
-          ),
-      ],
-    );
-  }
+  /// Keeps [child] mounted but out of reach (focus, pointer, animations).
+  Widget _inert(bool covered, Widget child) => ExcludeFocus(
+    excluding: covered,
+    child: IgnorePointer(
+      ignoring: covered,
+      child: TickerMode(enabled: !covered, child: child),
+    ),
+  );
 
   Widget _diffArea(WorkspaceController ws, DiffMode mode) {
     return Column(

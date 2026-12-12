@@ -13,8 +13,8 @@ import 'diagram_viewport.dart';
 /// flowcharts and sequence diagrams written in Mermaid. Only graphics: the
 /// source is edited in a side panel that is hidden by default.
 ///
-/// Drawn over the left panel and the diff, like the references panel; the
-/// notes on the right stay usable while looking at the diagrams.
+/// Drawn over the diff area only, like the references panel: the left panel
+/// (context, comments, files) and the notes stay usable beside it.
 class DiagramsView extends StatefulWidget {
   const DiagramsView({super.key, required this.workspace});
   final WorkspaceController workspace;

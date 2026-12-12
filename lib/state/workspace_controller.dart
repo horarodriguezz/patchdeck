@@ -71,8 +71,9 @@ class WorkspaceController extends ChangeNotifier {
   /// View state: not saved with the review.
   String? _referencesCommentId;
 
-  /// The "Diagramas" view covers the left panel and the diff (the notes stay
-  /// usable). View state: not saved with the review.
+  /// The "Diagramas" view covers the diff area (the left panel and the notes
+  /// stay usable). View state: not saved with the review.
+  /// Jumping into the diff or opening references closes it.
   bool _diagramsOpen = false;
   String? _selectedDiagramId;
 
@@ -476,6 +477,7 @@ class WorkspaceController extends ChangeNotifier {
   /// line is highlighted for a moment once it is on screen.
   void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment, bool flash = false}) {
     _referencesCommentId = null;
+    _diagramsOpen = false;
     if (flash && !k.isFile) {
       _flashKey = k;
       _flashVersion++;
@@ -521,8 +523,9 @@ class WorkspaceController extends ChangeNotifier {
 
   /// Opens (or switches) the references panel over the diff area.
   void openReferences(String commentId) {
-    if (_referencesCommentId == commentId) return;
+    if (_referencesCommentId == commentId && !_diagramsOpen) return;
     _referencesCommentId = commentId;
+    _diagramsOpen = false;
     notifyListeners();
   }
 
