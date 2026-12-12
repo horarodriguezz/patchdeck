@@ -5,6 +5,7 @@ import '../../models/label.dart';
 import '../../models/review.dart';
 import '../../state/comment_format.dart';
 import '../../state/review_export.dart';
+import '../../state/scroll_memory.dart';
 import '../../state/workspace_controller.dart';
 import '../comments/comment_actions.dart';
 import '../comments/comment_card.dart';
@@ -32,6 +33,18 @@ class FinalizeScreen extends StatefulWidget {
 }
 
 class _FinalizeScreenState extends State<FinalizeScreen> {
+  /// Starts where the screen was left the last time it was closed.
+  late final ScrollController _scroll = RememberedScrollController(
+    widget.workspace.scrollMemory,
+    ScrollMemory.finalizeKey,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   final Set<String> _labelFilter = {};
   final Set<String> _patchFilter = {};
   bool _showDismissed = true;
@@ -251,6 +264,7 @@ class _FinalizeScreenState extends State<FinalizeScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
         child: ListView.builder(
+          controller: _scroll,
           padding: const EdgeInsets.only(bottom: 32),
           itemCount: items.length,
           itemBuilder: (_, i) => items[i](),

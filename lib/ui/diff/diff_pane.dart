@@ -9,6 +9,7 @@ import '../common/glyphs.dart';
 import 'comment_callbacks.dart';
 import '../../state/code_selection.dart';
 import '../../state/diff_search.dart';
+import '../../state/scroll_memory.dart';
 import '../../state/selection_controller.dart';
 import '../../state/workspace_controller.dart';
 import 'diff_rows.dart';
@@ -41,7 +42,12 @@ class DiffPane extends StatefulWidget {
 }
 
 class _DiffPaneState extends State<DiffPane> {
-  final ScrollController _scroll = ScrollController();
+  /// Starts where this patch was left (closing a file of the folder or the
+  /// "Finalizar review" screen, or switching patch tabs, rebuilds the pane).
+  late final ScrollController _scroll = RememberedScrollController(
+    widget.workspace.scrollMemory,
+    ScrollMemory.diffKey(widget.patchId),
+  );
 
   /// The "Ir a archivo" menu, also opened with Ctrl+P.
   final GlobalKey<PopupMenuButtonState<int>> _fileMenu = GlobalKey();

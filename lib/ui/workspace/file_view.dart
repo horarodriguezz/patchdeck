@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../diff/diff_layout.dart';
 import '../../state/diff_search.dart';
+import '../../state/scroll_memory.dart';
 import '../../state/viewed_file.dart';
 import '../../state/workspace_controller.dart';
 import '../../theme/app_themes.dart';
@@ -15,7 +16,11 @@ import '../diff/static_code_line.dart';
 
 /// One file of the "Archivos" folder, alone, in place of the diff. Ctrl+F
 /// searches it, Ctrl+P opens another file of the folder and Esc (or the
-/// cross) goes back to the diff.
+/// cross) goes back to what was showing before it.
+///
+/// Give it a new key for every opened file
+/// ([WorkspaceController.openedFileVersion]): it starts where that file was
+/// left and saves its scroll when it goes away (see [ScrollMemory]).
 class FileView extends StatefulWidget {
   const FileView({super.key, required this.workspace, required this.search});
 
@@ -27,13 +32,15 @@ class FileView extends StatefulWidget {
 }
 
 class _FileViewState extends State<FileView> {
-  final ScrollController _v = ScrollController();
-  final ScrollController _h = ScrollController();
-  int _shownVersion = -1;
+  late final ScrollController _v, _h;
 
   @override
   void initState() {
     super.initState();
+    final ws = widget.workspace;
+    final path = ws.openedFile ?? '';
+    _v = RememberedScrollController(ws.scrollMemory, ScrollMemory.fileKey(path));
+    _h = RememberedScrollController(ws.scrollMemory, ScrollMemory.fileColumnKey(path));
     widget.workspace.addListener(_onWorkspace);
     widget.search.addListener(_rebuild);
   }
@@ -52,12 +59,6 @@ class _FileViewState extends State<FileView> {
   }
 
   void _onWorkspace() {
-    // Another file: start from the top.
-    if (_shownVersion != widget.workspace.openedFileVersion) {
-      _shownVersion = widget.workspace.openedFileVersion;
-      if (_v.hasClients) _v.jumpTo(0);
-      if (_h.hasClients) _h.jumpTo(0);
-    }
     _rebuild();
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeReveal());
   }
@@ -108,7 +109,6 @@ class _FileViewState extends State<FileView> {
     final ws = widget.workspace;
     final path = ws.openedFile;
     if (path == null) return const SizedBox.shrink();
-    _shownVersion = ws.openedFileVersion;
     final t = context.diffTheme;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -218,7 +218,7 @@ class _FileViewState extends State<FileView> {
                 CopyPathButton(path: rel),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Volver al diff (Esc)',
+                  tooltip: 'Cerrar (Esc)',
                   iconSize: 18,
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.close),

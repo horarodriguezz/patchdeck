@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../diff/diff_layout.dart';
 import '../../models/label.dart';
 import '../../models/review.dart';
+import '../../state/scroll_memory.dart';
 import '../../state/workspace_controller.dart';
 import '../../theme/app_themes.dart';
 import '../../theme/diff_theme.dart';
@@ -18,7 +19,8 @@ import '../diff/static_code_line.dart';
 /// lines under it ("⋯" between non-contiguous runs).
 ///
 /// It is drawn over the diff area without unmounting it, so closing it
-/// leaves every pane exactly where it was. Double-clicking a line (or the
+/// leaves every pane exactly where it was; its own scroll is kept in the
+/// workspace's scroll memory. Double-clicking a line (or the
 /// header of a whole-file reference) jumps there in the diff.
 class ReferencesPanel extends StatelessWidget {
   const ReferencesPanel({super.key, required this.workspace, required this.comment});
@@ -130,11 +132,20 @@ class ReferencesPanel extends StatelessWidget {
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   )
-                : Scrollbar(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 48),
-                      itemCount: rows.length,
-                      itemBuilder: buildRow,
+                : RememberedScroll(
+                    // Back where it was when the panel of this comment is
+                    // shown again (e.g. after a file opened over it).
+                    key: ValueKey(comment.id),
+                    memory: ws.scrollMemory,
+                    memoryKey: ScrollMemory.referencesKey(comment.id),
+                    builder: (context, controller) => Scrollbar(
+                      controller: controller,
+                      child: ListView.builder(
+                        controller: controller,
+                        padding: const EdgeInsets.only(bottom: 48),
+                        itemCount: rows.length,
+                        itemBuilder: buildRow,
+                      ),
                     ),
                   ),
           ),

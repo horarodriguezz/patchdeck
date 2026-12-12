@@ -26,7 +26,7 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
       cierran la carpeta. Clic en un archivo → se abre **solo** en el workspace, en lugar del diff, con números de
       línea y resaltado de sintaxis. Con un archivo abierto, `Ctrl+F` busca en él, `Ctrl+P` abre otro archivo de la
       carpeta (escribe para filtrar, flechas y `Enter`) y `Esc` cierra la búsqueda y después el archivo, volviendo
-      al diff.
+      a lo que se veía antes de abrirlo.
   - Columna derecha **Notas** (colapsable y redimensionable): anotaciones libres en Markdown con vista previa.
   - **Varios patches por review**, cada uno en su pestaña, nombrados `A`, `B`, `C`, … `Z`, `AA`… (renombrables).
   - **Varios patches lado a lado**: `Ctrl+clic` en una pestaña (o menú ▾ → *Ver lado a lado*). Con dos patches
@@ -84,6 +84,11 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
   defecto) con vista previa al instante; lo que no entiende se lista bajo el dibujo, que muestra el resto. Menú ⋯:
   renombrar, duplicar, copiar el código o eliminar. `Esc` cierra. Se guardan con la review y "Copiar review" los
   incluye como bloques ```` ```mermaid ````. Claude puede crearlos con el servidor MCP.
+- **Volver a donde estabas**: el archivo, las referencias, los diagramas y *Finalizar review* se abren sobre lo
+  que se esté viendo; al cerrarlos (cruz, `Esc` o *Volver al workspace*) se vuelve a la vista anterior, no siempre
+  al diff (p. ej. archivo → diagramas → `Esc` vuelve al archivo). Ir a una línea del diff cierra todas. Cada vista
+  (cada patch, cada archivo, las referencias de cada comentario, *Finalizar review*) recupera el scroll en que se
+  dejó mientras la review siga abierta.
 - **Ocultar comentarios**: se pueden ocultar y volver a mostrar todos los de la review (barra superior), los de un
   archivo (contador en su encabezado) o uno solo (botón en la tarjeta). Oculto queda como una pastilla con sus
   etiquetas; clic en ella lo abre, y también se abre al ir a él desde el panel lateral. No se guarda con la review.

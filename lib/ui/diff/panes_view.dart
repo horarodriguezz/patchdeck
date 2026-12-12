@@ -4,6 +4,7 @@ import '../../models/app_settings.dart';
 import 'comment_callbacks.dart';
 import '../../state/code_selection.dart';
 import '../../state/diff_search.dart';
+import '../../state/scroll_memory.dart';
 import '../../state/selection_controller.dart';
 import '../../state/workspace_controller.dart';
 import 'diff_pane.dart';
@@ -34,7 +35,7 @@ class PanesView extends StatefulWidget {
 }
 
 class _PanesViewState extends State<PanesView> {
-  final ScrollController _h = ScrollController();
+  late final ScrollController _h = RememberedScrollController(widget.workspace.scrollMemory, ScrollMemory.panesKey);
 
   @override
   void dispose() {

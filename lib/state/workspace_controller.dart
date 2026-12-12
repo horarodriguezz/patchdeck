@@ -11,7 +11,9 @@ import '../models/ids.dart';
 import '../models/review.dart';
 import '../services/review_repository.dart';
 import 'patch_model.dart';
+import 'scroll_memory.dart';
 import 'sync_merge.dart';
+import 'view_history.dart';
 import 'viewed_file.dart';
 
 /// Owns one open review: its patches (parsed lazily, off-thread), comments,
@@ -71,19 +73,19 @@ class WorkspaceController extends ChangeNotifier {
   bool _pendingRevealIfNeeded = false;
   String? _pendingRevealComment;
 
-  /// Comment whose references panel covers the diff area (null = closed).
-  /// View state: not saved with the review.
-  String? _referencesCommentId;
+  /// What the workspace shows (the diff, a file of the folder, the
+  /// references of a comment, the diagrams or the "Finalizar review"
+  /// screen) and what it goes back to when that is closed. View state: not
+  /// saved with the review. Jumping into the diff ([reveal]) clears it.
+  final ViewHistory<WorkspacePage> _pages = ViewHistory(const DiffPage());
 
-  /// The "Diagramas" view covers the diff area (the left panel and the notes
-  /// stay usable). View state: not saved with the review.
-  /// Jumping into the diff or opening references closes it.
-  bool _diagramsOpen = false;
+  /// Last scroll offset of each view, restored when it is shown again.
+  final ScrollMemory scrollMemory = ScrollMemory();
+
   String? _selectedDiagramId;
 
-  /// File of the "Archivos" folder shown alone over the diff area (absolute
-  /// path; null = none). View state: not saved with the review.
-  String? _openedFile;
+  /// Version and content of the last file of the folder opened (see
+  /// [openFile]); kept while its [FilePage] is in the history.
   int _openedFileVersion = 0;
   ViewedFile? _openedContent;
 
@@ -489,9 +491,7 @@ class WorkspaceController extends ChangeNotifier {
   /// Navigating into the diff closes the references panel; with [flash] the
   /// line is highlighted for a moment once it is on screen.
   void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment, bool flash = false}) {
-    _referencesCommentId = null;
-    _diagramsOpen = false;
-    _openedFile = null;
+    _showPage(const DiffPage());
     if (flash && !k.isFile) {
       _flashKey = k;
       _flashVersion++;
@@ -525,37 +525,88 @@ class WorkspaceController extends ChangeNotifier {
   /// Changes with every new flash (restarts the fade on the same line).
   int get flashVersion => _flashVersion;
 
+  // ------------------------------------------------------------ navigation
+
+  /// The view on screen. Views whose subject is gone (a deleted comment, a
+  /// file of a folder that was closed) are dropped from the history first.
+  WorkspacePage get page {
+    _pages.removeWhere(_isStale);
+    return _pages.current;
+  }
+
+  bool _isStale(WorkspacePage p) => switch (p) {
+    ReferencesPage(:final commentId) => comment(commentId) == null,
+    FilePage() => review.folder == null,
+    _ => false,
+  };
+
+  /// Shows [p] over the current view (or, for the diff, goes back to it);
+  /// closing it later goes back to what is on screen now.
+  void _showPage(WorkspacePage p) {
+    _pages.open(p);
+    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
+  }
+
+  /// Opens [p] unless it is already on screen.
+  void _openPage(WorkspacePage p, bool Function(WorkspacePage current) isSame) {
+    if (isSame(page)) return;
+    _showPage(p);
+    notifyListeners();
+  }
+
+  /// Closes the view on screen, back to the one that was showing before it
+  /// was opened (in the end, the diff). False when the diff is on screen.
+  bool back() {
+    page; // Drop stale views, so going back lands on a live one.
+    if (!_pages.back()) return false;
+    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
+    _pendingFileLine = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Closes the views [test] matches wherever they are in the history; back
+  /// to the one under it if it was on screen.
+  void _close(bool Function(WorkspacePage p) test) {
+    final onScreen = test(page);
+    if (!_pages.removeWhere(test)) return;
+    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
+    if (onScreen) _pendingFileLine = null;
+    notifyListeners();
+  }
+
   // ---------------------------------------------------- references panel
 
-  /// The comment shown in the references panel, if it is open and still exists.
-  ReviewComment? get referencesComment {
-    final id = _referencesCommentId;
-    return id == null ? null : comment(id);
-  }
+  /// The comment shown in the references panel, if it is on screen.
+  ReviewComment? get referencesComment => switch (page) {
+    ReferencesPage(:final commentId) => comment(commentId),
+    _ => null,
+  };
 
   bool get referencesOpen => referencesComment != null;
 
   /// Opens (or switches) the references panel over the diff area.
-  void openReferences(String commentId) {
-    if (_referencesCommentId == commentId && !_diagramsOpen && _openedFile == null) return;
-    _referencesCommentId = commentId;
-    _diagramsOpen = false;
-    _openedFile = null;
-    notifyListeners();
-  }
+  void openReferences(String commentId) =>
+      _openPage(ReferencesPage(commentId), (p) => p is ReferencesPage && p.commentId == commentId);
 
-  /// Closes the panel; the panes under it were never touched, so they stay
-  /// where they were.
-  void closeReferences() {
-    if (_referencesCommentId == null) return;
-    _referencesCommentId = null;
-    notifyListeners();
-  }
+  /// Closes the panel, back to what was showing before; the panes under it
+  /// were never touched, so they stay where they were.
+  void closeReferences() => _close((p) => p is ReferencesPage);
+
+  // ------------------------------------------------------ finalize screen
+
+  bool get finalizing => page is FinalizePage;
+
+  /// Shows the "Finalizar review" screen; [closeFinalize] goes back to the
+  /// view that was on screen.
+  void openFinalize() => _openPage(const FinalizePage(), (p) => p is FinalizePage);
+
+  void closeFinalize() => _close((p) => p is FinalizePage);
 
   // -------------------------------------------------------------- diagrams
 
   List<ReviewDiagram> get diagrams => review.diagrams;
-  bool get diagramsOpen => _diagramsOpen;
+  bool get diagramsOpen => page is DiagramsPage;
 
   ReviewDiagram? diagram(String id) {
     for (final d in review.diagrams) {
@@ -570,21 +621,21 @@ class WorkspaceController extends ChangeNotifier {
     return (id == null ? null : diagram(id)) ?? review.diagrams.firstOrNull;
   }
 
-  void toggleDiagrams() => _diagramsOpen ? closeDiagrams() : openDiagrams();
+  void toggleDiagrams() => diagramsOpen ? closeDiagrams() : openDiagrams();
 
   void openDiagrams({String? select}) {
-    if (select != null && diagram(select) != null) _selectedDiagramId = select;
-    if (_diagramsOpen && select == null && _openedFile == null) return;
-    _diagramsOpen = true;
-    _openedFile = null;
+    final changed = select != null && diagram(select) != null && select != _selectedDiagramId;
+    if (changed) _selectedDiagramId = select;
+    if (diagramsOpen) {
+      if (changed) notifyListeners();
+      return;
+    }
+    _showPage(const DiagramsPage());
     notifyListeners();
   }
 
-  void closeDiagrams() {
-    if (!_diagramsOpen) return;
-    _diagramsOpen = false;
-    notifyListeners();
-  }
+  /// Back to what was showing before the diagrams were opened.
+  void closeDiagrams() => _close((p) => p is DiagramsPage);
 
   void selectDiagram(String id) {
     if (_selectedDiagramId == id) return;
@@ -707,8 +758,10 @@ class WorkspaceController extends ChangeNotifier {
     final p = (path == null || path.trim().isEmpty) ? null : path.trim();
     if (p == review.folder) return;
     review.folder = p;
-    _openedFile = null;
+    // Its files are gone: closing them goes back to what was under them.
+    _pages.removeWhere((v) => v is FilePage);
     _openedContent = null;
+    _pendingFileLine = null;
     _changed();
   }
 
@@ -716,24 +769,27 @@ class WorkspaceController extends ChangeNotifier {
   /// `(fileSearchId, 0, 0, line index)`.
   static const String fileSearchId = '\u0000file';
 
-  /// The file of the folder shown instead of the diff, if any.
-  String? get openedFile => _openedFile;
+  /// The file of the folder shown instead of the diff, if it is on screen.
+  String? get openedFile => switch (page) {
+    FilePage(:final path) => path,
+    _ => null,
+  };
 
-  /// Its content, once read (null while loading or with no file open).
-  ViewedFile? get openedContent => _openedFile == null ? null : _openedContent;
+  /// Its content, once read (null while loading or with no file on screen).
+  ViewedFile? get openedContent => openedFile == null ? null : _openedContent;
 
   /// Changes every time a file is opened (also the same one: it is re-read).
   int get openedFileVersion => _openedFileVersion;
 
-  /// Shows [path] alone in the workspace instead of the diff (closing the
-  /// references panel and the diagrams). Opening it again re-reads it.
+  /// Shows [path] alone in the workspace instead of the diff (over the
+  /// references panel or the diagrams, which closing it goes back to).
+  /// Another file takes the place of the one open; opening the same one
+  /// again re-reads it.
   void openFile(String path) {
-    _openedFile = path;
+    _showPage(FilePage(path));
     _openedContent = null;
     _pendingFileLine = null;
     final version = ++_openedFileVersion;
-    _referencesCommentId = null;
-    _diagramsOpen = false;
     notifyListeners();
     readViewedFile(path, highlight: highlight).then((c) {
       if (_disposed || version != _openedFileVersion) return;
@@ -742,18 +798,12 @@ class WorkspaceController extends ChangeNotifier {
     });
   }
 
-  /// Back to the diff.
-  void closeFile() {
-    if (_openedFile == null) return;
-    _openedFile = null;
-    _openedContent = null;
-    _pendingFileLine = null;
-    notifyListeners();
-  }
+  /// Back to what was showing before the file was opened.
+  void closeFile() => _close((p) => p is FilePage);
 
   /// Scrolls the opened file to [line] (0-based) / [column] if off screen.
   void revealFileLine(int line, [int column = 0]) {
-    if (_openedFile == null) return;
+    if (openedFile == null) return;
     _pendingFileLine = (line, column);
     notifyListeners();
   }
@@ -816,7 +866,10 @@ class WorkspaceController extends ChangeNotifier {
     final folderBefore = review.folder;
     mergeReviewInto(review, _base, fresh);
     // A folder chosen elsewhere (e.g. by an agent) is shown right away.
-    if (review.folder != folderBefore) _openedFile = null;
+    if (review.folder != folderBefore) {
+      _pages.removeWhere((v) => v is FilePage);
+      _openedContent = null;
+    }
     if (review.folder != null && review.folder != folderBefore) {
       leftTab = tabFiles;
       leftOpen = true;

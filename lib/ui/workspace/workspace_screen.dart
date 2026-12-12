@@ -10,6 +10,7 @@ import '../../state/code_selection.dart';
 import '../../state/diff_search.dart';
 import '../../state/review_export.dart';
 import '../../state/selection_controller.dart';
+import '../../state/view_history.dart';
 import '../../state/workspace_controller.dart';
 import '../comments/comment_actions.dart';
 import '../common/dialogs.dart';
@@ -45,7 +46,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   final DiffSearchController _search = DiffSearchController();
   final CodeSelection _codeSelection = CodeSelection();
   bool _notFound = false;
-  bool _finalizing = false;
   late final AppScope _scope = AppScope.of(context);
 
   @override
@@ -115,25 +115,24 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   /// Global workspace shortcuts. A keyboard handler (rather than Shortcuts)
   /// so they work wherever the focus is, including inside the text editors.
   bool _onKey(KeyEvent e) {
-    if (e is! KeyDownEvent || _ws == null || _finalizing || !mounted) return false;
+    final ws = _ws;
+    if (e is! KeyDownEvent || ws == null || ws.finalizing || !mounted) return false;
     // Not while a dialog or menu is on top.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    final ws = _ws!;
     final hk = HardwareKeyboard.instance;
-    // Esc closes the diagrams view, else the references panel, wherever the
-    // focus is. With a file of the folder open it closes the search bar, then
-    // the file (back to the diff).
-    if ((ws.diagramsOpen || ws.referencesOpen || ws.openedFile != null) &&
+    // Esc closes the view over the diff (a file of the folder, the diagrams,
+    // the references panel), wherever the focus is, going back to the one
+    // that was showing before it. With a file it first closes its search bar.
+    if (ws.page is! DiffPage &&
         e.logicalKey == LogicalKeyboardKey.escape &&
         !hk.isControlPressed &&
         !hk.isShiftPressed &&
         !hk.isAltPressed &&
         !hk.isMetaPressed) {
-      if (ws.openedFile != null) {
-        // First the search bar, then the file (back to the diff).
-        _search.isOpen ? _search.hide() : ws.closeFile();
+      if (ws.openedFile != null && _search.isOpen) {
+        _search.hide();
       } else {
-        ws.diagramsOpen ? ws.closeDiagrams() : ws.closeReferences();
+        ws.back();
       }
       return true;
     }
@@ -235,12 +234,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   void _openFinalize() {
     _selection.clear();
-    setState(() => _finalizing = true);
+    _ws!.openFinalize();
   }
 
+  /// From the "Finalizar review" screen: jumps into the diff (which closes
+  /// every view over it, that screen included).
   void _openInDiff(ReviewComment c, String patchId) {
     final ws = _ws!;
-    setState(() => _finalizing = false);
     final k = ws.firstKeyOf(c, patchId) ?? ws.firstKeyOf(c);
     if (k != null) ws.reveal(k, showComment: c.id);
     _selection.setSelection(ws.keysFor(c), editing: c.id);
@@ -286,17 +286,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
     final settings = _scope.settings;
 
-    if (_finalizing) {
-      return FinalizeScreen(
-        workspace: ws,
-        onClose: () => setState(() => _finalizing = false),
-        onOpenInDiff: _openInDiff,
-      );
-    }
-
     return ListenableBuilder(
       listenable: Listenable.merge([ws, settings]),
       builder: (context, _) {
+        if (ws.finalizing) {
+          return FinalizeScreen(workspace: ws, onClose: ws.closeFinalize, onOpenInDiff: _openInDiff);
+        }
         final mode = settings.settings.diffMode;
         final theme = Theme.of(context);
         return CallbackShortcuts(
@@ -428,24 +423,30 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  /// The diff area, with the references panel (Ctrl+click on a comment) and
-  /// the diagrams view drawn over it. What is underneath stays mounted, only
-  /// inert, so closing them leaves every pane (scroll, collapsed files,
-  /// composer text) exactly as it was. The left panel and the notes stay
+  /// What [WorkspaceController.page] says: the diff area, or the
+  /// references panel (Ctrl+click on a comment) or the diagrams view drawn
+  /// over it, or a file of the folder in its place. Under the references and
+  /// the diagrams the diff stays mounted, only inert, so closing them leaves
+  /// every pane (collapsed files, composer text) exactly as it was. Views
+  /// that are unmounted get their scroll back from the workspace's
+  /// [WorkspaceController.scrollMemory]. The left panel and the notes stay
   /// usable beside them.
   Widget _center(WorkspaceController ws, DiffMode mode) {
-    final refs = ws.referencesComment;
-    final diagrams = ws.diagramsOpen;
+    final page = ws.page;
     // A file of the folder replaces the diff (which is unmounted).
-    if (ws.openedFile != null) return _fileArea(ws);
+    if (page is FilePage) return _fileArea(ws);
+    final over = switch (page) {
+      ReferencesPage() => switch (ws.referencesComment) {
+        final c? => ReferencesPanel(key: ValueKey('references/${c.id}'), workspace: ws, comment: c),
+        null => null,
+      },
+      DiagramsPage() => DiagramsView(key: const ValueKey('diagrams'), workspace: ws),
+      _ => null,
+    };
     return Stack(
       children: [
-        Positioned.fill(child: _inert(refs != null || diagrams, _diffArea(ws, mode))),
-        if (refs != null)
-          Positioned.fill(
-            child: _inert(diagrams, ReferencesPanel(key: const ValueKey('references'), workspace: ws, comment: refs)),
-          ),
-        if (diagrams) Positioned.fill(child: DiagramsView(key: const ValueKey('diagrams'), workspace: ws)),
+        Positioned.fill(child: _inert(over != null, _diffArea(ws, mode))),
+        if (over != null) Positioned.fill(child: over),
       ],
     );
   }
@@ -469,7 +470,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             _search.isOpen ? DiffSearchBar(search: _search, workspace: ws) : const SizedBox.shrink(),
       ),
       Expanded(
-        child: FileView(key: const ValueKey('file'), workspace: ws, search: _search),
+        // A new State per opened file: the one closed saves its scroll and
+        // the one opened starts where it was left (see ScrollMemory).
+        child: FileView(key: ValueKey('file/${ws.openedFileVersion}'), workspace: ws, search: _search),
       ),
     ],
   );
