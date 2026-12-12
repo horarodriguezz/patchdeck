@@ -52,11 +52,12 @@ Por defecto usa las mismas rutas que la app (XDG en Linux, `%APPDATA%\Patchdeck`
 | Herramienta | Qué hace |
 |---|---|
 | `list_reviews` | Reviews, la más reciente primero |
-| `get_review` | Contexto, notas, patches con sus archivos (`+/−`, visto, comentarios) y todos los comentarios |
+| `get_review` | Contexto, notas, carpeta de *Archivos*, patches con sus archivos (`+/−`, visto, comentarios) y todos los comentarios |
 | `get_patch` | Código de un patch (o de un archivo) con números de línea viejo/nuevo explícitos y marcas de lo ya comentado |
 | `create_review` / `update_review` | Crear una review; cambiar título, contexto o notas (reemplazar o `append`) |
 | `add_patch` | Agregar un patch pegando el texto o con la ruta de un `.patch`/`.diff` local |
 | `rename_patch` | Renombrar la pestaña de un patch |
+| `set_folder` | Abrir una carpeta (ruta absoluta) en la pestaña *Archivos* del panel izquierdo; `""` la cierra |
 | `set_file_viewed` | Marcar / desmarcar un archivo como visto |
 | `list_comments` | Comentarios filtrados por patch, archivo o etiqueta |
 | `add_comment` | Comentario sobre líneas, rangos o archivos completos, en uno o varios archivos/patches, con etiquetas |

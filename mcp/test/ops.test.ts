@@ -326,3 +326,25 @@ test('diagrams: add, validate, update, export, delete', async () => {
   // Like the app: no empty "diagrams" key.
   assert.equal(JSON.parse(await fs.readFile(paths.reviewFile(id), 'utf8')).diagrams, undefined);
 });
+
+test('set_folder opens and closes a folder of the review', async () => {
+  const { dir, paths, pd } = await setup();
+  const { id } = await pd.createReview({ title: 'Carpeta' });
+  const repo = path.join(dir, 'repo');
+  await fs.mkdir(repo);
+  const set = await pd.setFolder({ review: 'Carpeta', path: repo });
+  assert.equal(set.folder, repo);
+  const onDisk = JSON.parse(await fs.readFile(paths.reviewFile(id), 'utf8'));
+  assert.equal(onDisk.folder, repo);
+  assert.equal((await pd.getReview(id)).folder, repo);
+
+  await assert.rejects(pd.setFolder({ review: id, path: 'relativa' }), UserError);
+  await assert.rejects(pd.setFolder({ review: id, path: path.join(dir, 'no-existe') }), UserError);
+  await fs.writeFile(path.join(dir, 'f.txt'), 'x');
+  await assert.rejects(pd.setFolder({ review: id, path: path.join(dir, 'f.txt') }), UserError);
+
+  await pd.setFolder({ review: id, path: '' });
+  const closed = JSON.parse(await fs.readFile(paths.reviewFile(id), 'utf8'));
+  assert.equal('folder' in closed, false);
+  assert.equal((await pd.getReview(id)).folder, null);
+});

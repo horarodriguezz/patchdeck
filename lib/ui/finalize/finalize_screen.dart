@@ -33,6 +33,7 @@ class FinalizeScreen extends StatefulWidget {
 
 class _FinalizeScreenState extends State<FinalizeScreen> {
   final Set<String> _labelFilter = {};
+  final Set<String> _patchFilter = {};
   bool _showDismissed = true;
 
   bool _passes(ReviewComment c) =>
@@ -131,9 +132,25 @@ class _FinalizeScreenState extends State<FinalizeScreen> {
     final all = ws.comments;
     final dismissed = all.where((c) => c.dismissed).length;
 
-    // Label counts over active comments.
+    // Drop filtered patches that no longer exist, so a removed patch can't
+    // leave the list empty.
+    _patchFilter.removeWhere((id) => !ws.patches.any((p) => p.id == id));
+    final visiblePatches = [
+      for (final p in ws.patches)
+        if (_patchFilter.isEmpty || _patchFilter.contains(p.id)) p,
+    ];
+
+    // Active comments per patch.
+    final patchCounts = <String, int>{
+      for (final p in ws.patches) p.id: ws.commentsInPatch(p.id, includeDismissed: false).length,
+    };
+
+    // Label counts over active comments of the visible patches.
+    final inVisible = _patchFilter.isEmpty
+        ? all
+        : <ReviewComment>{for (final p in visiblePatches) ...ws.commentsInPatch(p.id)}.toList();
     final labelCounts = <String, int>{};
-    for (final c in all) {
+    for (final c in inVisible) {
       if (c.dismissed) continue;
       for (final id in c.labelIds) {
         labelCounts[id] = (labelCounts[id] ?? 0) + 1;
@@ -147,18 +164,29 @@ class _FinalizeScreenState extends State<FinalizeScreen> {
         patches: ws.patches.length,
         labels: [
           for (final l in settings.labels)
-            if (labelCounts.containsKey(l.id)) l,
+            if (labelCounts.containsKey(l.id) || _labelFilter.contains(l.id)) l,
         ],
         labelCounts: labelCounts,
         filter: _labelFilter,
+        patchList: ws.patches,
+        patchCounts: patchCounts,
+        patchFilter: _patchFilter,
         showDismissed: _showDismissed,
         onToggleLabel: (id) =>
             setState(() => _labelFilter.contains(id) ? _labelFilter.remove(id) : _labelFilter.add(id)),
+        onTogglePatch: (id) =>
+            setState(() => _patchFilter.contains(id) ? _patchFilter.remove(id) : _patchFilter.add(id)),
+        onClearFilters: _labelFilter.isEmpty && _patchFilter.isEmpty
+            ? null
+            : () => setState(() {
+                _labelFilter.clear();
+                _patchFilter.clear();
+              }),
         onShowDismissed: (v) => setState(() => _showDismissed = v),
       ),
     ];
 
-    for (final p in ws.patches) {
+    for (final p in visiblePatches) {
       final inPatch = ws.commentsInPatch(p.id);
       final activeHere = inPatch.where((c) => !c.dismissed).length;
       final shown = inPatch.where(_passes).toList();
@@ -240,8 +268,13 @@ class _SummaryHeader extends StatelessWidget {
     required this.labels,
     required this.labelCounts,
     required this.filter,
+    required this.patchList,
+    required this.patchCounts,
+    required this.patchFilter,
     required this.showDismissed,
     required this.onToggleLabel,
+    required this.onTogglePatch,
+    required this.onClearFilters,
     required this.onShowDismissed,
   });
 
@@ -251,8 +284,13 @@ class _SummaryHeader extends StatelessWidget {
   final List<ReviewLabel> labels;
   final Map<String, int> labelCounts;
   final Set<String> filter;
+  final List<PatchEntry> patchList;
+  final Map<String, int> patchCounts;
+  final Set<String> patchFilter;
   final bool showDismissed;
   final ValueChanged<String> onToggleLabel;
+  final ValueChanged<String> onTogglePatch;
+  final VoidCallback? onClearFilters;
   final ValueChanged<bool> onShowDismissed;
 
   @override
@@ -282,17 +320,41 @@ class _SummaryHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+          if (patchList.length > 1) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text('Patches:', style: TextStyle(color: muted, fontSize: 12)),
+                ),
+                for (final p in patchList)
+                  FilterChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${p.name}  ${patchCounts[p.id] ?? 0}', style: const TextStyle(fontSize: 12)),
+                    selected: patchFilter.contains(p.id),
+                    onSelected: (_) => onTogglePatch(p.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Filtrar:', style: TextStyle(color: muted, fontSize: 12)),
+              SizedBox(
+                width: 64,
+                child: Text('Etiquetas:', style: TextStyle(color: muted, fontSize: 12)),
+              ),
               for (final l in labels)
                 Opacity(
                   opacity: filter.isEmpty || filter.contains(l.id) ? 1 : 0.45,
                   child: LabelChip(
-                    label: l.copyWith(title: '${l.title}  ${labelCounts[l.id]}'),
+                    label: l.copyWith(title: '${l.title}  ${labelCounts[l.id] ?? 0}'),
                     onTap: () => onToggleLabel(l.id),
                     outlined: !filter.contains(l.id),
                   ),
@@ -304,6 +366,13 @@ class _SummaryHeader extends StatelessWidget {
                   label: const Text('Mostrar denegados', style: TextStyle(fontSize: 12)),
                   selected: showDismissed,
                   onSelected: onShowDismissed,
+                ),
+              if (onClearFilters != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: onClearFilters,
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                  label: const Text('Limpiar filtros', style: TextStyle(fontSize: 12)),
                 ),
             ],
           ),

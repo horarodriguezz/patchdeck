@@ -130,7 +130,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       case LogicalKeyboardKey.keyR:
         ws.toggleRight();
       case LogicalKeyboardKey.keyE:
-        ws.toggleLeftTab(2);
+        ws.toggleLeftTab(WorkspaceController.tabFiles);
+      case LogicalKeyboardKey.keyG:
+        // macOS: with the search bar open, ⌘G is "next match" (search bar).
+        if (isMacOS && _search.isOpen) return false;
+        ws.toggleLeftTab(WorkspaceController.tabDiff);
       case LogicalKeyboardKey.keyP:
         if (ws.referencesOpen || ws.diagramsOpen || !ws.openFileMenu()) return false;
       default:

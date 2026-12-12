@@ -62,7 +62,7 @@ export function registerTools(server: McpServer, pd: Patchdeck): void {
     {
       title: 'Ver review',
       description:
-        'Detalle de una review: contexto y notas (Markdown), patches con su lista de archivos (+/-, visto, comentarios), ' +
+        'Detalle de una review: contexto y notas (Markdown), carpeta abierta en la pestaña Archivos, patches con su lista de archivos (+/-, visto, comentarios), ' +
         'todos los comentarios con etiquetas y ubicación, y los diagramas (id, título, tipo). No incluye el código: ' +
         'usa get_patch (y get_diagram para el de un diagrama).',
       inputSchema: { review },
@@ -152,6 +152,23 @@ export function registerTools(server: McpServer, pd: Patchdeck): void {
       annotations: write,
     },
     wrap((a) => pd.renamePatch(a)),
+  );
+
+  server.registerTool(
+    'set_folder',
+    {
+      title: 'Abrir carpeta',
+      description:
+        'Abre una carpeta del sistema de archivos en la pestaña "Archivos" del panel izquierdo de la review (p. ej. el ' +
+        'repositorio del patch), como árbol de carpetas y archivos; los archivos que están en un patch se marcan y ' +
+        'llevan al diff. Si la app está abierta, la pestaña se muestra sola. Con path vacío ("") se cierra la carpeta.',
+      inputSchema: {
+        review,
+        path: z.string().describe('Ruta absoluta de una carpeta existente (también vale ~/…). "" la cierra.'),
+      },
+      annotations: write,
+    },
+    wrap((a) => pd.setFolder(a)),
   );
 
   server.registerTool(

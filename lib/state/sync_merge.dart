@@ -19,6 +19,7 @@ class ReviewSnapshot {
     : title = r.title,
       context = r.contextMarkdown,
       notes = r.notesMarkdown,
+      folder = r.folder,
       patches = {for (final p in r.patches) p.id: p},
       comments = {for (final c in r.comments) c.id: c},
       diagrams = {for (final d in r.diagrams) d.id: d},
@@ -27,6 +28,7 @@ class ReviewSnapshot {
   final String title;
   final String context;
   final String notes;
+  final String? folder;
   final Map<String, PatchEntry> patches;
   final Map<String, ReviewComment> comments;
   final Map<String, ReviewDiagram> diagrams;
@@ -45,7 +47,8 @@ void mergeReviewInto(Review local, ReviewSnapshot base, Review remote) {
   local
     ..title = pick(base.title, local.title, remote.title)
     ..contextMarkdown = pick(base.context, local.contextMarkdown, remote.contextMarkdown)
-    ..notesMarkdown = pick(base.notes, local.notesMarkdown, remote.notesMarkdown);
+    ..notesMarkdown = pick(base.notes, local.notesMarkdown, remote.notesMarkdown)
+    ..folder = local.folder == base.folder ? remote.folder : local.folder;
   if (remote.updatedAt.isAfter(local.updatedAt)) local.updatedAt = remote.updatedAt;
 
   final patches = _mergeById<PatchEntry>(

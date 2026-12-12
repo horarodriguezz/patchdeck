@@ -189,7 +189,7 @@ void main() {
     }
   });
 
-  testWidgets('Ctrl+F searches, Ctrl+L / Ctrl+R / Ctrl+E toggle panels, headers stick and can be marked viewed', (
+  testWidgets('Ctrl+F searches, Ctrl+L / Ctrl+R / Ctrl+G / Ctrl+E toggle panels, headers stick and can be marked viewed', (
     tester,
   ) async {
     final shell = await _pumpWorkspace(tester, const Size(1440, 480));
@@ -213,12 +213,19 @@ void main() {
     await ctrl(LogicalKeyboardKey.keyL);
     expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
 
-    // Ctrl+E opens the left panel straight on the file tree; again closes it.
-    await ctrl(LogicalKeyboardKey.keyE);
+    // Ctrl+G opens the left panel straight on the diff's file tree; again
+    // closes it. Ctrl+E does the same with the folder tab ("Archivos").
+    await ctrl(LogicalKeyboardKey.keyG);
     expect(find.byType(FilesTab), findsOneWidget);
     expect(find.text('greet.ts'), findsOneWidget);
     expect(find.text('src'), findsOneWidget);
+    await ctrl(LogicalKeyboardKey.keyG);
+    expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyE);
+    expect(find.text('Ninguna carpeta abierta'), findsOneWidget);
+    await ctrl(LogicalKeyboardKey.keyG);
+    expect(find.byType(FilesTab), findsOneWidget, reason: 'Ctrl+G switches tabs when the panel is open');
+    await ctrl(LogicalKeyboardKey.keyG);
     expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyL);
 
@@ -423,7 +430,7 @@ void main() {
     expect(find.text('archivo completo'), findsOneWidget);
 
     // File tree: clicking a file scrolls the diff to it.
-    await ctrl(LogicalKeyboardKey.keyE);
+    await ctrl(LogicalKeyboardKey.keyG);
     final list = tester.widget<Scrollable>(
       find.descendant(of: find.byType(DiffView), matching: find.byType(Scrollable)).first,
     );

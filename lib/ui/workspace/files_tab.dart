@@ -65,7 +65,7 @@ List<FileTreeNode> buildFileTree(List<DiffFile> files) {
   });
 }
 
-/// "Archivos": the files of the visible patches as a folder tree. Clicking a
+/// "Diff": the files of the visible patches as a folder tree. Clicking a
 /// file jumps to it in the diff.
 class FilesTab extends StatefulWidget {
   const FilesTab({super.key, required this.workspace});

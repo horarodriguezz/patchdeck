@@ -56,6 +56,8 @@ export interface ReviewJson {
   comments: CommentJson[];
   viewed?: string[];
   diagrams?: DiagramJson[];
+  /** Absolute path of the folder shown in the "Archivos" tab. */
+  folder?: string;
   [k: string]: unknown;
 }
 
@@ -223,6 +225,7 @@ function serializeReview(r: ReviewJson): ReviewJson {
   const out: ReviewJson = { ...r, comments: r.comments.map(serializeComment) };
   if (!out.viewed || out.viewed.length === 0) delete out.viewed;
   if (!out.diagrams || out.diagrams.length === 0) delete out.diagrams;
+  if (typeof out.folder !== 'string' || !out.folder) delete out.folder;
   return out;
 }
 

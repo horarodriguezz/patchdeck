@@ -128,10 +128,10 @@ void main() {
     expect(view, findsOneWidget);
     expect(find.text('Flujo 1'), findsOneWidget);
 
-    // The left panel stays usable: open "Archivos" and jump to a file, which
+    // The left panel stays usable: open "Diff" and jump to a file, which
     // closes the diagrams to show it in the diff.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(view, findsOneWidget);
