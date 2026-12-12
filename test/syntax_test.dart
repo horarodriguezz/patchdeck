@@ -41,4 +41,48 @@ void main() {
     expect(t, contains(('!important', TokenKind.keyword)));
     expect(t, contains(('4px', TokenKind.number)));
   });
+
+  test('php language detection', () {
+    expect(languageForPath('app/Models/User.php'), SyntaxLanguage.php);
+    expect(languageForPath('views/home.PHTML'), SyntaxLanguage.php);
+  });
+
+  test('php tokens', () {
+    final t = tokens(r'<?php public function find(int $id): ?User { return $this->repo->get($id); } // c', SyntaxLanguage.php);
+    expect(t, contains(('<?php', TokenKind.keyword)));
+    expect(t, contains(('public', TokenKind.keyword)));
+    expect(t, contains(('find', TokenKind.function)));
+    expect(t, contains(('int', TokenKind.keyword)));
+    expect(t, contains((r'$id', TokenKind.property)));
+    expect(t, contains(('User', TokenKind.type)));
+    expect(t, contains((r'$this', TokenKind.keyword)));
+    expect(t, contains(('repo', TokenKind.property)));
+    expect(t, contains(('get', TokenKind.function)));
+    expect(t.last, ('// c', TokenKind.comment));
+  });
+
+  test('php keywords are case-insensitive, # comments, attributes', () {
+    expect(tokens('IF (TRUE) {}', SyntaxLanguage.php), contains(('IF', TokenKind.keyword)));
+    expect(tokens(r'$a = 1; # note', SyntaxLanguage.php).last, ('# note', TokenKind.comment));
+    final attr = tokens("#[Route('/x')]", SyntaxLanguage.php);
+    expect(attr, contains(('Route', TokenKind.function)));
+    expect(attr, contains(("'/x'", TokenKind.string)));
+  });
+
+  test('php multi-line state', () {
+    expect(tokenizeLine('/** doc', SyntaxLanguage.php, 0).state, 1);
+    expect(tokenizeLine(' */ x', SyntaxLanguage.php, 1).state, 0);
+    expect(tokenizeLine(r'$s = "multi', SyntaxLanguage.php, 0).state, 3);
+    expect(tokenizeLine('line";', SyntaxLanguage.php, 3).state, 0);
+    expect(tokenizeLine(r"$s = 'multi", SyntaxLanguage.php, 0).state, 4);
+
+    final h = tokenizeLine(r'$sql = <<<SQL', SyntaxLanguage.php, 0).state;
+    expect(h, greaterThan(4));
+    expect(tokenizeLine('SELECT * FROM t', SyntaxLanguage.php, h).state, h);
+    expect(tokenizeLine('  SQLX', SyntaxLanguage.php, h).state, h);
+    final close = tokens('    SQL;', SyntaxLanguage.php, h);
+    expect(close, [('    SQL', TokenKind.string)]);
+    expect(tokenizeLine('    SQL;', SyntaxLanguage.php, h).state, 0);
+    expect(tokenizeLine("<<<'EOT'", SyntaxLanguage.php, 0).state, greaterThan(4));
+  });
 }
