@@ -61,7 +61,7 @@ void main() {
     expect(ws.leftTab, WorkspaceController.tabFiles);
   });
 
-  testWidgets('empty until a folder is chosen; lists it lazily and jumps to patch files', (tester) async {
+  testWidgets('empty until a folder is chosen; lists it lazily and opens files', (tester) async {
     final root = _tempDir('patchdeck_folder');
     Directory('${root.path}/src').createSync();
     File('${root.path}/src/greet.ts').writeAsStringSync('x');
@@ -110,18 +110,19 @@ void main() {
     expect(find.text('greet.ts'), findsOneWidget);
     expect(find.text('other.ts'), findsOneWidget);
 
-    // greet.ts is in the patch: clicking it jumps to it in the diff.
+    // Clicking a file opens it alone in the workspace (no patch info here).
+    expect(find.textContaining('+'), findsNothing);
     await tester.tap(find.text('greet.ts'));
     await tester.pump();
-    expect(ws.takeReveal('p1'), isNotNull);
-    // other.ts isn't: nothing to jump to.
+    expect(ws.openedFile, '${root.path}/src/greet.ts');
     await tester.tap(find.text('other.ts'));
     await tester.pump();
-    expect(ws.takeReveal('p1'), isNull);
+    expect(ws.openedFile, '${root.path}/src/other.ts');
 
     await tester.tap(find.byTooltip('Cerrar carpeta'));
     await settle();
     expect(ws.folder, isNull);
+    expect(ws.openedFile, isNull, reason: 'closing the folder closes its file');
     expect(find.text('Ninguna carpeta abierta'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

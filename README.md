@@ -22,9 +22,11 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
       compactadas), con estado, `+/−`, comentarios y *visto*. Clic en un archivo → el diff salta a él.
     - **Archivos** (`Ctrl+E`): una carpeta del sistema de archivos (p. ej. el repositorio del patch) como árbol. Empieza
       vacía: *Abrir carpeta…* la elige a mano, o la abre un agente con la herramienta `set_folder` del servidor
-      MCP (la pestaña se muestra sola). Se guarda con la review. Los archivos que están en algún patch se pintan
-      con su estado y `+/−`, y un clic lleva al diff; los botones de la cabecera actualizan, cambian o cierran
-      la carpeta.
+      MCP (la pestaña se muestra sola). Se guarda con la review. Los botones de la cabecera actualizan, cambian o
+      cierran la carpeta. Clic en un archivo → se abre **solo** en el workspace, en lugar del diff, con números de
+      línea y resaltado de sintaxis. Con un archivo abierto, `Ctrl+F` busca en él, `Ctrl+P` abre otro archivo de la
+      carpeta (escribe para filtrar, flechas y `Enter`) y `Esc` cierra la búsqueda y después el archivo, volviendo
+      al diff.
   - Columna derecha **Notas** (colapsable y redimensionable): anotaciones libres en Markdown con vista previa.
   - **Varios patches por review**, cada uno en su pestaña, nombrados `A`, `B`, `C`, … `Z`, `AA`… (renombrables).
   - **Varios patches lado a lado**: `Ctrl+clic` en una pestaña (o menú ▾ → *Ver lado a lado*). Con dos patches

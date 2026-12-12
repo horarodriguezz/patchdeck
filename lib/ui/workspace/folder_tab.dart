@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
-import '../../diff/diff_models.dart';
 import '../../state/workspace_controller.dart';
 import '../diff/diff_rows.dart' show CopyPathButton;
 
@@ -35,8 +34,8 @@ Future<List<FolderEntry>> listFolder(String dir) async {
 }
 
 /// "Archivos": a folder of the file system as a tree. Empty until the user
-/// picks a folder (or an agent sets one through the MCP server). Files that
-/// are in a patch of the review show its status and jump to it in the diff.
+/// picks a folder (or an agent sets one through the MCP server). Clicking a
+/// file opens it alone over the diff area.
 class FolderTab extends StatefulWidget {
   const FolderTab({super.key, required this.workspace, this.pickFolder});
   final WorkspaceController workspace;
@@ -128,20 +127,6 @@ class _FolderTabState extends State<FolderTab> {
     return rel;
   }
 
-  /// Files of the review's patches by path: visible patches win.
-  Map<String, (String, int, DiffFile)> _patchFiles() {
-    final ws = widget.workspace;
-    final out = <String, (String, int, DiffFile)>{};
-    final ids = [...ws.visiblePatchIds, for (final p in ws.patches) p.id];
-    for (final pid in ids) {
-      final files = ws.model(pid)?.parsed.files ?? const <DiffFile>[];
-      for (var i = 0; i < files.length; i++) {
-        out.putIfAbsent(files[i].path, () => (pid, i, files[i]));
-      }
-    }
-    return out;
-  }
-
   @override
   Widget build(BuildContext context) {
     _syncRoot();
@@ -150,7 +135,6 @@ class _FolderTabState extends State<FolderTab> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final ws = widget.workspace;
-    final inPatch = _patchFiles();
 
     final items = <Widget Function()>[];
     void walk(String dir, int depth) {
@@ -181,14 +165,13 @@ class _FolderTabState extends State<FolderTab> {
           if (open) walk(e.path, depth + 1);
         } else {
           final rel = _relative(e.path);
-          final hit = inPatch[rel];
           items.add(
             () => _FolderRow(
               depth: depth,
               name: e.name,
               relativePath: rel,
-              file: hit?.$3,
-              onTap: hit == null ? null : () => ws.revealFile(hit.$1, hit.$2),
+              selected: ws.openedFile == e.path,
+              onTap: () => ws.openFile(e.path),
             ),
           );
         }
@@ -288,24 +271,24 @@ class _FolderRow extends StatefulWidget {
   const _FolderRow({
     required this.depth,
     required this.name,
-    this.onTap,
+    required this.onTap,
     this.icon,
     this.chevron,
     this.relativePath,
-    this.file,
+    this.selected = false,
   });
 
   final int depth;
   final String name;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
   final IconData? icon;
   final IconData? chevron;
 
   /// Set for files: their path relative to the folder.
   final String? relativePath;
 
-  /// The file in a patch of the review with the same path, if any.
-  final DiffFile? file;
+  /// The file is the one open over the diff area.
+  final bool selected;
 
   @override
   State<_FolderRow> createState() => _FolderRowState();
@@ -318,46 +301,32 @@ class _FolderRowState extends State<_FolderRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final file = widget.file;
     final rel = widget.relativePath;
-    final statusColor = switch (file?.status) {
-      FileStatus.added => const Color(0xFF57AB5A),
-      FileStatus.deleted => const Color(0xFFE5534B),
-      FileStatus.renamed => const Color(0xFFC69026),
-      FileStatus.copied => const Color(0xFF539BF5),
-      FileStatus.modified => theme.colorScheme.primary,
-      _ => muted,
-    };
-    final row = InkWell(
-      onTap: widget.onTap,
-      child: SizedBox(
-        height: 26,
-        child: Row(
-          children: [
-            SizedBox(width: 8.0 + widget.depth * 14),
-            SizedBox(width: 16, child: widget.chevron == null ? null : Icon(widget.chevron, size: 16, color: muted)),
-            const SizedBox(width: 2),
-            Icon(widget.icon ?? Icons.insert_drive_file_outlined, size: 15, color: file == null ? muted : statusColor),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                widget.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: file == null ? null : statusColor),
-              ),
-            ),
-            if (rel != null && _hover) CopyPathButton(path: rel, size: 13),
-            if (file != null) ...[
+    final row = Material(
+      color: widget.selected ? theme.colorScheme.primary.withValues(alpha: 0.14) : Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: SizedBox(
+          height: 26,
+          child: Row(
+            children: [
+              SizedBox(width: 8.0 + widget.depth * 14),
+              SizedBox(width: 16, child: widget.chevron == null ? null : Icon(widget.chevron, size: 16, color: muted)),
+              const SizedBox(width: 2),
+              Icon(widget.icon ?? Icons.insert_drive_file_outlined, size: 15, color: muted),
               const SizedBox(width: 6),
-              if (file.additions > 0)
-                Text('+${file.additions}', style: const TextStyle(fontSize: 11, color: Color(0xFF57AB5A))),
-              if (file.additions > 0 && file.deletions > 0) const SizedBox(width: 4),
-              if (file.deletions > 0)
-                Text('−${file.deletions}', style: const TextStyle(fontSize: 11, color: Color(0xFFE5534B))),
+              Expanded(
+                child: Text(
+                  widget.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: widget.selected ? FontWeight.w600 : null),
+                ),
+              ),
+              if (rel != null && _hover) CopyPathButton(path: rel, size: 13),
+              const SizedBox(width: 10),
             ],
-            const SizedBox(width: 10),
-          ],
+          ),
         ),
       ),
     );
@@ -365,11 +334,7 @@ class _FolderRowState extends State<_FolderRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: Tooltip(
-        message: file == null ? rel : '$rel · en el diff',
-        waitDuration: const Duration(milliseconds: 600),
-        child: row,
-      ),
+      child: Tooltip(message: rel, waitDuration: const Duration(milliseconds: 600), child: row),
     );
   }
 }

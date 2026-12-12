@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../diff/diff_models.dart';
 import '../../theme/diff_theme.dart';
+import '../../state/diff_search.dart';
 import 'code_text.dart';
 
 /// Read-only code line (no selection, no gutter handle): line number(s),
@@ -18,6 +19,8 @@ class StaticCodeLine extends StatelessWidget {
     this.height,
     this.wrap = false,
     this.verticalPadding = 0,
+    this.marks,
+    this.showSign = true,
   });
 
   final DiffLine line;
@@ -37,6 +40,12 @@ class StaticCodeLine extends StatelessWidget {
   /// Space above and below the text (wrapped lines have no fixed height).
   final double verticalPadding;
 
+  /// Search matches to paint on the line.
+  final List<SearchMark>? marks;
+
+  /// The `+` / `-` column (pointless for a plain file).
+  final bool showSign;
+
   @override
   Widget build(BuildContext context) {
     final t = context.diffTheme;
@@ -53,7 +62,7 @@ class StaticCodeLine extends StatelessWidget {
     final text = line.kind == LineKind.noNewline
         ? Text(line.text, style: numStyle.copyWith(fontStyle: FontStyle.italic), maxLines: 1)
         : RichText(
-            text: buildCodeSpan(line, style.copyWith(color: t.codeFg), t.tokenColors),
+            text: buildCodeSpan(line, style.copyWith(color: t.codeFg), t.tokenColors, marks: marks),
             maxLines: wrap ? null : 1,
             softWrap: wrap,
             overflow: TextOverflow.clip,
@@ -66,7 +75,7 @@ class StaticCodeLine extends StatelessWidget {
         crossAxisAlignment: wrap ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           if (bothNumbers) ...[number(line.oldNo), number(line.newNo)] else number(line.newNo ?? line.oldNo),
-          SizedBox(width: 18, child: Text(' $sign', style: numStyle)),
+          if (showSign) SizedBox(width: 18, child: Text(' $sign', style: numStyle)) else const SizedBox(width: 14),
           Expanded(child: text),
         ],
       ),

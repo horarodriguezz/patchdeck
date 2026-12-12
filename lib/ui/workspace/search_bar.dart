@@ -82,7 +82,7 @@ class _DiffSearchBarState extends State<DiffSearchBar> {
     final s = widget.search;
     if (fromTyping && s.matches.isEmpty) return;
     final m = s.step(dir);
-    if (m != null) widget.workspace.reveal(m.key, ifNeeded: true);
+    if (m != null) widget.workspace.revealMatch(m.key, column: m.start);
   }
 
   void _close() {
@@ -144,7 +144,9 @@ class _DiffSearchBarState extends State<DiffSearchBar> {
                     style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Buscar en los patches visibles',
+                      hintText: widget.workspace.openedFile != null
+                          ? 'Buscar en el archivo'
+                          : 'Buscar en los patches visibles',
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                     ),

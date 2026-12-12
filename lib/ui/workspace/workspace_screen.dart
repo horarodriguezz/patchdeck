@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,6 +23,8 @@ import '../references/references_panel.dart';
 import '../shell/title_bar.dart';
 
 import 'add_patch_dialog.dart';
+import 'file_view.dart';
+import 'folder_file_picker.dart';
 import 'left_panel.dart';
 import 'patch_tab_bar.dart';
 import 'search_bar.dart';
@@ -79,10 +83,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   /// Keeps search results in sync with the visible patches.
   void _onWorkspace() => _search.sync(_ws!);
 
+  /// Ctrl+P with a file of the folder open: pick another file of the folder.
+  Future<void> _openFolderFile(WorkspaceController ws) async {
+    final root = ws.folder;
+    if (root == null) return;
+    final rel = await showFolderFilePicker(context, root);
+    if (rel == null || !mounted || ws.folder != root) return;
+    ws.openFile('$root${Platform.pathSeparator}${rel.replaceAll('/', Platform.pathSeparator)}');
+  }
+
   /// Opens the search; a single-line code selection becomes the query and
   /// the search lands on that very occurrence.
   void _openSearch(WorkspaceController ws) {
-    final sel = _codeSelection.text;
+    // The code selection belongs to the diff, not to an opened file.
+    final sel = ws.openedFile != null ? '' : _codeSelection.text;
     if (sel.isNotEmpty && !sel.contains('\n') && sel.trim().isNotEmpty) {
       _search.show(prefill: sel);
       _search.setQuery(ws, sel);
@@ -90,7 +104,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       final key = _codeSelection.startKey;
       if (key == null || !_search.selectAt(key, _codeSelection.startCol)) {
         final m = _search.step(1);
-        if (m != null) ws.reveal(m.key, ifNeeded: true);
+        if (m != null) ws.revealMatch(m.key, column: m.start);
       }
       return;
     }
@@ -107,21 +121,28 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final ws = _ws!;
     final hk = HardwareKeyboard.instance;
     // Esc closes the diagrams view, else the references panel, wherever the
-    // focus is.
-    if ((ws.diagramsOpen || ws.referencesOpen) &&
+    // focus is. With a file of the folder open it closes the search bar, then
+    // the file (back to the diff).
+    if ((ws.diagramsOpen || ws.referencesOpen || ws.openedFile != null) &&
         e.logicalKey == LogicalKeyboardKey.escape &&
         !hk.isControlPressed &&
         !hk.isShiftPressed &&
         !hk.isAltPressed &&
         !hk.isMetaPressed) {
-      ws.diagramsOpen ? ws.closeDiagrams() : ws.closeReferences();
+      if (ws.openedFile != null) {
+        // First the search bar, then the file (back to the diff).
+        _search.isOpen ? _search.hide() : ws.closeFile();
+      } else {
+        ws.diagramsOpen ? ws.closeDiagrams() : ws.closeReferences();
+      }
       return true;
     }
     if (!isOnlyPrimaryModifierPressed) return false;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.keyF:
         // The diff (and so its search) is covered by the references panel.
-        if (ws.patches.isEmpty || ws.referencesOpen || ws.diagramsOpen) return false;
+        // An opened file of the folder is searched instead of the patches.
+        if (ws.openedFile == null && (ws.patches.isEmpty || ws.referencesOpen || ws.diagramsOpen)) return false;
         _openSearch(ws);
       case LogicalKeyboardKey.keyD:
         ws.toggleDiagrams();
@@ -136,7 +157,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         if (isMacOS && _search.isOpen) return false;
         ws.toggleLeftTab(WorkspaceController.tabDiff);
       case LogicalKeyboardKey.keyP:
-        if (ws.referencesOpen || ws.diagramsOpen || !ws.openFileMenu()) return false;
+        if (ws.openedFile != null) {
+          _openFolderFile(ws);
+        } else if (ws.referencesOpen || ws.diagramsOpen || !ws.openFileMenu()) {
+          return false;
+        }
       default:
         return false;
     }
@@ -320,7 +345,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     TitleBarIconButton(
                       tooltip: 'Buscar (${shortcutLabel('F')})',
                       icon: const Icon(Icons.search),
-                      onPressed: ws.patches.isEmpty ? null : () => _openSearch(ws),
+                      onPressed: ws.patches.isEmpty && ws.openedFile == null ? null : () => _openSearch(ws),
                     ),
                     TitleBarIconButton(
                       tooltip: ws.allCommentsHidden ? 'Mostrar todos los comentarios' : 'Ocultar todos los comentarios',
@@ -411,6 +436,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Widget _center(WorkspaceController ws, DiffMode mode) {
     final refs = ws.referencesComment;
     final diagrams = ws.diagramsOpen;
+    // A file of the folder replaces the diff (which is unmounted).
+    if (ws.openedFile != null) return _fileArea(ws);
     return Stack(
       children: [
         Positioned.fill(child: _inert(refs != null || diagrams, _diffArea(ws, mode))),
@@ -430,6 +457,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       ignoring: covered,
       child: TickerMode(enabled: !covered, child: child),
     ),
+  );
+
+  /// A file of the "Archivos" folder, alone, with the search bar.
+  Widget _fileArea(WorkspaceController ws) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ListenableBuilder(
+        listenable: _search,
+        builder: (context, _) =>
+            _search.isOpen ? DiffSearchBar(search: _search, workspace: ws) : const SizedBox.shrink(),
+      ),
+      Expanded(
+        child: FileView(key: const ValueKey('file'), workspace: ws, search: _search),
+      ),
+    ],
   );
 
   Widget _diffArea(WorkspaceController ws, DiffMode mode) {

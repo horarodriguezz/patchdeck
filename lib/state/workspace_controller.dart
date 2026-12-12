@@ -12,6 +12,7 @@ import '../models/review.dart';
 import '../services/review_repository.dart';
 import 'patch_model.dart';
 import 'sync_merge.dart';
+import 'viewed_file.dart';
 
 /// Owns one open review: its patches (parsed lazily, off-thread), comments,
 /// markdown panels and per-pane view state. Persists with a short debounce.
@@ -79,6 +80,15 @@ class WorkspaceController extends ChangeNotifier {
   /// Jumping into the diff or opening references closes it.
   bool _diagramsOpen = false;
   String? _selectedDiagramId;
+
+  /// File of the "Archivos" folder shown alone over the diff area (absolute
+  /// path; null = none). View state: not saved with the review.
+  String? _openedFile;
+  int _openedFileVersion = 0;
+  ViewedFile? _openedContent;
+
+  /// A line of the opened file its view should scroll to: (line, column).
+  (int, int)? _pendingFileLine;
 
   /// Line briefly highlighted after a jump (see [reveal]'s `flash`).
   LineKey? _flashKey;
@@ -481,6 +491,7 @@ class WorkspaceController extends ChangeNotifier {
   void reveal(LineKey k, {bool ifNeeded = false, String? commentId, String? showComment, bool flash = false}) {
     _referencesCommentId = null;
     _diagramsOpen = false;
+    _openedFile = null;
     if (flash && !k.isFile) {
       _flashKey = k;
       _flashVersion++;
@@ -526,9 +537,10 @@ class WorkspaceController extends ChangeNotifier {
 
   /// Opens (or switches) the references panel over the diff area.
   void openReferences(String commentId) {
-    if (_referencesCommentId == commentId && !_diagramsOpen) return;
+    if (_referencesCommentId == commentId && !_diagramsOpen && _openedFile == null) return;
     _referencesCommentId = commentId;
     _diagramsOpen = false;
+    _openedFile = null;
     notifyListeners();
   }
 
@@ -562,8 +574,9 @@ class WorkspaceController extends ChangeNotifier {
 
   void openDiagrams({String? select}) {
     if (select != null && diagram(select) != null) _selectedDiagramId = select;
-    if (_diagramsOpen && select == null) return;
+    if (_diagramsOpen && select == null && _openedFile == null) return;
     _diagramsOpen = true;
+    _openedFile = null;
     notifyListeners();
   }
 
@@ -694,8 +707,66 @@ class WorkspaceController extends ChangeNotifier {
     final p = (path == null || path.trim().isEmpty) ? null : path.trim();
     if (p == review.folder) return;
     review.folder = p;
+    _openedFile = null;
+    _openedContent = null;
     _changed();
   }
+
+  /// Patch id of the [LineKey]s of the opened file's lines (search matches):
+  /// `(fileSearchId, 0, 0, line index)`.
+  static const String fileSearchId = '\u0000file';
+
+  /// The file of the folder shown instead of the diff, if any.
+  String? get openedFile => _openedFile;
+
+  /// Its content, once read (null while loading or with no file open).
+  ViewedFile? get openedContent => _openedFile == null ? null : _openedContent;
+
+  /// Changes every time a file is opened (also the same one: it is re-read).
+  int get openedFileVersion => _openedFileVersion;
+
+  /// Shows [path] alone in the workspace instead of the diff (closing the
+  /// references panel and the diagrams). Opening it again re-reads it.
+  void openFile(String path) {
+    _openedFile = path;
+    _openedContent = null;
+    _pendingFileLine = null;
+    final version = ++_openedFileVersion;
+    _referencesCommentId = null;
+    _diagramsOpen = false;
+    notifyListeners();
+    readViewedFile(path, highlight: highlight).then((c) {
+      if (_disposed || version != _openedFileVersion) return;
+      _openedContent = c;
+      notifyListeners();
+    });
+  }
+
+  /// Back to the diff.
+  void closeFile() {
+    if (_openedFile == null) return;
+    _openedFile = null;
+    _openedContent = null;
+    _pendingFileLine = null;
+    notifyListeners();
+  }
+
+  /// Scrolls the opened file to [line] (0-based) / [column] if off screen.
+  void revealFileLine(int line, [int column = 0]) {
+    if (_openedFile == null) return;
+    _pendingFileLine = (line, column);
+    notifyListeners();
+  }
+
+  (int, int)? takeFileLine() {
+    final l = _pendingFileLine;
+    _pendingFileLine = null;
+    return l;
+  }
+
+  /// Goes to a search match: a line of the opened file or of a patch.
+  void revealMatch(LineKey k, {int column = 0}) =>
+      k.$1 == fileSearchId ? revealFileLine(k.$4, column) : reveal(k, ifNeeded: true);
 
   void toggleLeft() {
     leftOpen = !leftOpen;
@@ -745,6 +816,7 @@ class WorkspaceController extends ChangeNotifier {
     final folderBefore = review.folder;
     mergeReviewInto(review, _base, fresh);
     // A folder chosen elsewhere (e.g. by an agent) is shown right away.
+    if (review.folder != folderBefore) _openedFile = null;
     if (review.folder != null && review.folder != folderBefore) {
       leftTab = tabFiles;
       leftOpen = true;

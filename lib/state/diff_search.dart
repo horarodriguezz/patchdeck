@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../diff/diff_layout.dart';
 import '../diff/diff_models.dart';
+import 'viewed_file.dart';
 import 'workspace_controller.dart';
 
 /// One occurrence of the query inside a code line.
@@ -15,7 +16,8 @@ class SearchMatch {
 /// A highlighted range of a line, as handed to the line renderer.
 typedef SearchMark = ({int start, int end, bool current});
 
-/// Ctrl+F search over the code lines of the visible patches.
+/// Ctrl+F search over the code lines of the visible patches, or of the file
+/// of the "Archivos" folder open in the workspace.
 ///
 /// Matches are kept in document order (patch tab order, then file, hunk,
 /// line, column) so next / previous walk the review top to bottom.
@@ -112,9 +114,20 @@ class DiffSearchController extends ChangeNotifier {
     return _matches[_current];
   }
 
-  Object _signatureOf(WorkspaceController ws) => Object.hashAll([
-    for (final id in ws.visiblePatchIds) ...[id, identityHashCode(ws.model(id))],
-  ]);
+  Object _signatureOf(WorkspaceController ws) => ws.openedFile != null
+      ? Object.hash(ws.openedFile, identityHashCode(ws.openedContent))
+      : Object.hashAll([
+          for (final id in ws.visiblePatchIds) ...[id, identityHashCode(ws.model(id))],
+        ]);
+
+  /// Lines searched instead of the patches when a file of the folder is open.
+  List<DiffLine>? _fileLines(WorkspaceController ws) {
+    if (ws.openedFile == null) return null;
+    return switch (ws.openedContent) {
+      ViewedText(:final lines) => lines,
+      _ => const [],
+    };
+  }
 
   void _recompute(WorkspaceController ws, {required bool resetCurrent}) {
     final previous = currentMatch;
@@ -123,7 +136,25 @@ class DiffSearchController extends ChangeNotifier {
     final byLine = <LineKey, List<int>>{};
     _truncated = false;
     final needle = _caseSensitive ? _query : _query.toLowerCase();
-    if (needle.isNotEmpty) {
+    final fileLines = _fileLines(ws);
+    if (needle.isNotEmpty && fileLines != null) {
+      for (var i = 0; i < fileLines.length && !_truncated; i++) {
+        final hay = _caseSensitive ? fileLines[i].text : fileLines[i].text.toLowerCase();
+        var from = 0;
+        while (true) {
+          final at = hay.indexOf(needle, from);
+          if (at < 0) break;
+          final key = (WorkspaceController.fileSearchId, 0, 0, i);
+          (byLine[key] ??= []).add(out.length);
+          out.add(SearchMatch(key, at, at + needle.length));
+          if (out.length >= maxMatches) {
+            _truncated = true;
+            break;
+          }
+          from = at + needle.length;
+        }
+      }
+    } else if (needle.isNotEmpty) {
       outer:
       for (final pid in ws.visiblePatchIds) {
         final m = ws.model(pid);
