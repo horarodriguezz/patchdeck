@@ -26,7 +26,7 @@ test('server speaks MCP over stdio', async () => {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    for (const n of ['add_comment', 'add_diagram', 'create_label', 'delete_label', 'get_patch', 'list_labels', 'list_reviews', 'reorder_labels']) {
+    for (const n of ['add_comment', 'add_diagram', 'create_label', 'delete_label', 'get_patch', 'list_labels', 'list_reviews', 'reorder_labels', 'set_folder']) {
       assert.ok(names.includes(n), `missing tool ${n}`);
     }
     const created = await client.callTool({ name: 'create_review', arguments: { title: 'E2E' } });

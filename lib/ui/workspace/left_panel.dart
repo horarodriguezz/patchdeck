@@ -6,11 +6,13 @@ import '../comments/comments_tab.dart';
 import '../common/glyphs.dart';
 import '../common/markdown_panel.dart';
 import 'files_tab.dart';
+import 'folder_tab.dart';
 import 'side_panel.dart';
 import '../common/platform_keys.dart';
 
 /// Left column: "Contexto" (free markdown), "Comentarios" (comments of the
-/// visible patches) and "Archivos" (file tree of the visible patches).
+/// visible patches), "Diff" (file tree of the visible patches) and "Archivos"
+/// (a folder of the file system).
 /// Collapsed, its rail exposes the tabs as icons.
 class LeftPanel extends StatelessWidget {
   const LeftPanel({super.key, required this.workspace, required this.selection});
@@ -26,6 +28,11 @@ class LeftPanel extends StatelessWidget {
     return n;
   }
 
+  static const _ctx = WorkspaceController.tabContext,
+      _comments = WorkspaceController.tabComments,
+      _diff = WorkspaceController.tabDiff,
+      _files = WorkspaceController.tabFiles;
+
   @override
   Widget build(BuildContext context) {
     final ws = workspace;
@@ -38,7 +45,7 @@ class LeftPanel extends StatelessWidget {
       header: LayoutBuilder(
         // Narrow panel: only the selected tab keeps its label.
         builder: (context, c) {
-          final compact = c.maxWidth < 330;
+          final compact = c.maxWidth < 400;
           return Row(
             children: [
               const SizedBox(width: 6),
@@ -46,25 +53,33 @@ class LeftPanel extends StatelessWidget {
                 icon: Icons.description_outlined,
                 label: 'Contexto',
                 compact: compact,
-                selected: ws.leftTab == 0,
-                onTap: () => ws.setLeftTab(0),
+                selected: ws.leftTab == _ctx,
+                onTap: () => ws.setLeftTab(_ctx),
               ),
               _TabButton(
                 icon: Icons.forum_outlined,
                 label: 'Comentarios',
                 compact: compact,
                 badge: count,
-                selected: ws.leftTab == 1,
-                onTap: () => ws.setLeftTab(1),
+                selected: ws.leftTab == _comments,
+                onTap: () => ws.setLeftTab(_comments),
               ),
               _TabButton(
                 icon: Icons.account_tree_outlined,
                 glyph: GlyphKind.fileTree,
-                label: 'Archivos',
-                tooltip: 'Archivos (${shortcutLabel('E')})',
+                label: 'Diff',
+                tooltip: 'Archivos del diff (${shortcutLabel('E')})',
                 compact: compact,
-                selected: ws.leftTab == 2,
-                onTap: () => ws.setLeftTab(2),
+                selected: ws.leftTab == _diff,
+                onTap: () => ws.setLeftTab(_diff),
+              ),
+              _TabButton(
+                icon: Icons.folder_outlined,
+                label: 'Archivos',
+                tooltip: 'Archivos de una carpeta',
+                compact: compact,
+                selected: ws.leftTab == _files,
+                onTap: () => ws.setLeftTab(_files),
               ),
             ],
           );
@@ -77,19 +92,25 @@ class LeftPanel extends StatelessWidget {
             tooltip: 'Contexto',
             iconSize: 18,
             icon: const Icon(Icons.description_outlined),
-            onPressed: () => ws.openLeftTab(0),
+            onPressed: () => ws.openLeftTab(_ctx),
           ),
           IconButton(
             tooltip: 'Comentarios',
             iconSize: 18,
             icon: Badge(isLabelVisible: count > 0, label: Text('$count'), child: const Icon(Icons.forum_outlined)),
-            onPressed: () => ws.openLeftTab(1),
+            onPressed: () => ws.openLeftTab(_comments),
           ),
           IconButton(
-            tooltip: 'Archivos (${shortcutLabel('E')})',
+            tooltip: 'Archivos del diff (${shortcutLabel('E')})',
             iconSize: 18,
             icon: const Glyph(GlyphKind.fileTree, size: 18, stroke: 1.5),
-            onPressed: () => ws.openLeftTab(2),
+            onPressed: () => ws.openLeftTab(_diff),
+          ),
+          IconButton(
+            tooltip: 'Archivos de una carpeta',
+            iconSize: 18,
+            icon: const Icon(Icons.folder_outlined),
+            onPressed: () => ws.openLeftTab(_files),
           ),
         ],
       ),
@@ -104,6 +125,7 @@ class LeftPanel extends StatelessWidget {
           ),
           CommentsTab(workspace: ws, selection: selection),
           FilesTab(workspace: ws),
+          FolderTab(workspace: ws),
         ],
       ),
     );
