@@ -64,6 +64,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # Windows images from 2026-12-07 on have no unzip, which the setup
+      # script of flutter-action needs to extract the SDK.
+      - name: unzip (for flutter-action)
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
