@@ -1,5 +1,5 @@
 ; Inno Setup script for Patchdeck (per-user install, no admin rights needed).
-; Built by CI:  iscc /DAppVersion=0.4.1 /DSourceDir=..\..\build\windows\x64\runner\Release windows\installer\patchdeck.iss
+; Built by CI:  iscc /DAppVersion=0.5.0 /DSourceDir=..\..\build\windows\x64\runner\Release windows\installer\patchdeck.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
