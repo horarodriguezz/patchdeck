@@ -123,6 +123,7 @@ class Review {
     required this.updatedAt,
     this.contextMarkdown = '',
     this.notesMarkdown = '',
+    this.folder,
     List<PatchEntry>? patches,
     List<ReviewComment>? comments,
     Set<String>? viewedFiles,
@@ -138,6 +139,10 @@ class Review {
   DateTime updatedAt;
   String contextMarkdown;
   String notesMarkdown;
+
+  /// Folder of the file system shown in the "Archivos" tab (absolute path),
+  /// chosen by the user or by an agent through the MCP server. Null = none.
+  String? folder;
   final List<PatchEntry> patches;
   final List<ReviewComment> comments;
 
@@ -166,6 +171,7 @@ class Review {
     'updatedAt': updatedAt.toIso8601String(),
     'context': contextMarkdown,
     'notes': notesMarkdown,
+    if (folder != null) 'folder': folder,
     'patches': [for (final p in patches) p.toJson()],
     'comments': [for (final c in comments) c.toJson()],
     if (viewedFiles.isNotEmpty) 'viewed': viewedFiles.toList(),
@@ -179,6 +185,10 @@ class Review {
     updatedAt: DateTime.tryParse(j['updatedAt'] as String? ?? '') ?? DateTime.now(),
     contextMarkdown: j['context'] as String? ?? '',
     notesMarkdown: j['notes'] as String? ?? '',
+    folder: switch (j['folder']) {
+      final String f when f.isNotEmpty => f,
+      _ => null,
+    },
     patches: [
       for (final p in (j['patches'] as List? ?? const [])) PatchEntry.fromJson((p as Map).cast<String, dynamic>()),
     ],

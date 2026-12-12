@@ -59,8 +59,11 @@ class WorkspaceController extends ChangeNotifier {
   bool leftOpen = false;
   bool rightOpen = true;
 
-  /// 0 = context, 1 = comments, 2 = files.
-  int leftTab = 0;
+  /// One of [tabContext], [tabComments], [tabDiff], [tabFiles].
+  int leftTab = tabContext;
+
+  /// Tabs of the left panel.
+  static const int tabContext = 0, tabComments = 1, tabDiff = 2, tabFiles = 3;
 
   /// A line a pane should scroll to on its next build (see [reveal]).
   LineKey? _pendingReveal;
@@ -681,6 +684,19 @@ class WorkspaceController extends ChangeNotifier {
     _scheduleSave();
   }
 
+  // ------------------------------------------------------- "Archivos" folder
+
+  /// Folder shown in the "Archivos" tab (null = none chosen yet).
+  String? get folder => review.folder;
+
+  /// Sets (or, with null, clears) the folder of the "Archivos" tab.
+  void setFolder(String? path) {
+    final p = (path == null || path.trim().isEmpty) ? null : path.trim();
+    if (p == review.folder) return;
+    review.folder = p;
+    _changed();
+  }
+
   void toggleLeft() {
     leftOpen = !leftOpen;
     notifyListeners();
@@ -726,7 +742,13 @@ class WorkspaceController extends ChangeNotifier {
   void applyExternal(Review fresh) {
     final viewedBefore = Set.of(review.viewedFiles);
     final diagramsBefore = {for (final d in review.diagrams) d.id: d.updatedAt};
+    final folderBefore = review.folder;
     mergeReviewInto(review, _base, fresh);
+    // A folder chosen elsewhere (e.g. by an agent) is shown right away.
+    if (review.folder != null && review.folder != folderBefore) {
+      leftTab = tabFiles;
+      leftOpen = true;
+    }
     // A diagram added or changed elsewhere (e.g. by Claude) is brought to
     // the front, so it shows up as soon as the view is opened.
     ReviewDiagram? touched;

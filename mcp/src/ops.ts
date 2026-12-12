@@ -3,6 +3,8 @@
  * `tools.ts` only validate input and serialize the result).
  */
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { filePath, parsePatch, type DiffFile, type DiffLine, type ParsedPatch } from './diff.js';
 import { describeLocations, exportAllCommentsText, exportReviewMarkdown, renderPatch } from './format.js';
@@ -368,6 +370,7 @@ export class Patchdeck {
       updatedAt: r.updatedAt,
       context: r.context,
       notes: r.notes,
+      folder: typeof r.folder === 'string' && r.folder ? r.folder : null,
       patches: r.patches.map((p) => {
         const parsed = this.parse(p);
         return {
@@ -471,6 +474,34 @@ export class Patchdeck {
       return { id: p.id, name };
     });
     return result;
+  }
+
+  /**
+   * Opens a folder of the file system in the "Archivos" tab of the review (or
+   * closes it with null / ""). The path must be an existing directory.
+   */
+  async setFolder(input: { review: string; path: string | null }) {
+    let folder: string | null = null;
+    const raw = input.path?.trim() ?? '';
+    if (raw) {
+      const home = os.homedir();
+      const expanded = raw === '~' ? home : raw.startsWith('~/') ? path.join(home, raw.slice(2)) : raw;
+      if (!path.isAbsolute(expanded)) throw new UserError(`Usa una ruta absoluta (recibí "${raw}").`);
+      folder = path.resolve(expanded);
+      let st;
+      try {
+        st = await fs.stat(folder);
+      } catch {
+        throw new UserError(`No existe la carpeta "${folder}".`);
+      }
+      if (!st.isDirectory()) throw new UserError(`"${folder}" no es una carpeta.`);
+    }
+    const id = await this.resolveReviewId(input.review);
+    const { review } = await this.store.mutateReview(id, (r) => {
+      if (folder) r.folder = folder;
+      else delete r.folder;
+    });
+    return { id: review.id, title: review.title, folder };
   }
 
   async setFileViewed(input: { review: string; patch?: string; path: string; viewed: boolean }) {
