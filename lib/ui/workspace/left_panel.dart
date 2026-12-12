@@ -68,7 +68,7 @@ class LeftPanel extends StatelessWidget {
                 icon: Icons.account_tree_outlined,
                 glyph: GlyphKind.fileTree,
                 label: 'Diff',
-                tooltip: 'Archivos del diff (${shortcutLabel('E')})',
+                tooltip: 'Archivos del diff (${shortcutLabel('G')})',
                 compact: compact,
                 selected: ws.leftTab == _diff,
                 onTap: () => ws.setLeftTab(_diff),
@@ -76,7 +76,7 @@ class LeftPanel extends StatelessWidget {
               _TabButton(
                 icon: Icons.folder_outlined,
                 label: 'Archivos',
-                tooltip: 'Archivos de una carpeta',
+                tooltip: 'Archivos de una carpeta (${shortcutLabel('E')})',
                 compact: compact,
                 selected: ws.leftTab == _files,
                 onTap: () => ws.setLeftTab(_files),
@@ -101,13 +101,13 @@ class LeftPanel extends StatelessWidget {
             onPressed: () => ws.openLeftTab(_comments),
           ),
           IconButton(
-            tooltip: 'Archivos del diff (${shortcutLabel('E')})',
+            tooltip: 'Archivos del diff (${shortcutLabel('G')})',
             iconSize: 18,
             icon: const Glyph(GlyphKind.fileTree, size: 18, stroke: 1.5),
             onPressed: () => ws.openLeftTab(_diff),
           ),
           IconButton(
-            tooltip: 'Archivos de una carpeta',
+            tooltip: 'Archivos de una carpeta (${shortcutLabel('E')})',
             iconSize: 18,
             icon: const Icon(Icons.folder_outlined),
             onPressed: () => ws.openLeftTab(_files),

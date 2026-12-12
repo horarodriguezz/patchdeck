@@ -18,9 +18,9 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
     - **Comentarios**: los comentarios de los patches visibles, agrupados por patch y ordenados por posición.
       Clic en uno → el diff salta a esas líneas y lo abre en edición. Cada comentario tiene *copiar*, y cada
       patch un *Copiar todos*.
-    - **Diff** (`Ctrl+E`): árbol de carpetas y archivos de los patches visibles (carpetas de un solo hijo
+    - **Diff** (`Ctrl+G`): árbol de carpetas y archivos de los patches visibles (carpetas de un solo hijo
       compactadas), con estado, `+/−`, comentarios y *visto*. Clic en un archivo → el diff salta a él.
-    - **Archivos**: una carpeta del sistema de archivos (p. ej. el repositorio del patch) como árbol. Empieza
+    - **Archivos** (`Ctrl+E`): una carpeta del sistema de archivos (p. ej. el repositorio del patch) como árbol. Empieza
       vacía: *Abrir carpeta…* la elige a mano, o la abre un agente con la herramienta `set_folder` del servidor
       MCP (la pestaña se muestra sola). Se guarda con la review. Los archivos que están en algún patch se pintan
       con su estado y `+/−`, y un clic lleva al diff; los botones de la cabecera actualizan, cambian o cierran
@@ -39,8 +39,9 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
     vista dividida, de un solo lado), doble clic selecciona una palabra y triple clic la línea. `Ctrl+C` o clic
     derecho → *Copiar*. Con una selección de una línea, `Ctrl+F` la usa como búsqueda y salta a esa coincidencia.
     `Ctrl+A` selecciona todo el código del archivo enfocado (el último en que se hizo clic).
-  - **Atajos de paneles**: `Ctrl+L` abre/cierra el panel izquierdo, `Ctrl+R` el derecho (notas), `Ctrl+D` los diagramas y `Ctrl+E` abre
-    el izquierdo directamente en *Diff* (otra vez lo cierra). Funcionan aunque el foco esté en un editor.
+  - **Atajos de paneles**: `Ctrl+L` abre/cierra el panel izquierdo, `Ctrl+R` el derecho (notas), `Ctrl+D` los diagramas, `Ctrl+E` abre
+    el izquierdo directamente en *Archivos* y `Ctrl+G` en *Diff* (otra vez lo cierran; en macOS, con la búsqueda
+    abierta, `⌘G` sigue yendo a la siguiente coincidencia). Funcionan aunque el foco esté en un editor.
   - **Copiar ruta**: el icono junto al nombre de cada archivo copia su ruta relativa.
   - **Encabezados de archivo fijos (sticky)**: al hacer scroll el encabezado del archivo actual queda arriba; el
     siguiente lo empuja.
