@@ -17,11 +17,57 @@ abstract final class JsonStore {
     }
   }
 
-  static Future<void> write(File file, Object json, {bool pretty = true}) async {
+  /// Pending write per target path, so writes to the same file from this
+  /// process run one after another and the last call wins.
+  static final _tails = <String, Future<void>>{};
+  static int _seq = 0;
+
+  /// Delays between `rename` attempts. On Windows the rename fails while any
+  /// other handle (a reader, the MCP server, an antivirus) has the target open.
+  static const _renameBackoff = [10, 25, 50, 100, 200, 400];
+
+  static Future<void> write(File file, Object json, {bool pretty = true}) {
+    final key = file.absolute.path;
+    final prev = _tails[key] ?? Future<void>.value();
+    final next = prev.catchError((Object _) {}).then((_) => _write(file, json, pretty));
+    final tail = next.catchError((Object _) {});
+    _tails[key] = tail;
+    tail.whenComplete(() {
+      if (identical(_tails[key], tail)) _tails.remove(key);
+    });
+    return next;
+  }
+
+  static Future<void> _write(File file, Object json, bool pretty) async {
     await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(pretty ? _encoder.convert(json) : jsonEncode(json), flush: true);
-    await tmp.rename(file.path);
+    // Unique per write: concurrent writers (other isolates, other processes)
+    // never share, overwrite or steal each other's temp file.
+    final tmp = File('${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.${_seq++}.tmp');
+    try {
+      await tmp.writeAsString(pretty ? _encoder.convert(json) : jsonEncode(json), flush: true);
+      await _renameWithRetry(tmp, file.path);
+    } catch (_) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } on FileSystemException {
+        // Best effort; a leftover temp file is harmless.
+      }
+      rethrow;
+    }
+  }
+
+  static Future<void> _renameWithRetry(File tmp, String target) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await tmp.rename(target);
+        return;
+      } on PathNotFoundException {
+        rethrow; // our own temp file is gone: retrying can't help
+      } on FileSystemException {
+        if (attempt >= _renameBackoff.length) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: _renameBackoff[attempt]));
+      }
+    }
   }
 
   /// Modification time and size of [file], or null if it doesn't exist.

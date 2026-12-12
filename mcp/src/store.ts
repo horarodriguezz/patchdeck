@@ -141,16 +141,38 @@ export async function readJson(file: string): Promise<unknown | undefined> {
   }
 }
 
+/** Delays between `rename` attempts (ms). */
+const RENAME_BACKOFF = [10, 25, 50, 100, 200, 400];
+
+/**
+ * `rename` that retries briefly on Windows sharing errors: replacing a file
+ * fails with EPERM/EACCES/EBUSY while another process (the app reading it, an
+ * antivirus) has it open.
+ */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      const transient = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY';
+      if (!transient || attempt >= RENAME_BACKOFF.length) throw e;
+      await new Promise((r) => setTimeout(r, RENAME_BACKOFF[attempt]));
+    }
+  }
+}
+
 /**
  * Atomic write (temp file + rename), like `JsonStore.write`. The temp name is
- * unique so it never collides with the app's own `<file>.tmp`.
+ * unique per write so concurrent writers (this server, the app) never share it.
  */
 export async function writeJsonAtomic(file: string, data: unknown, pretty: boolean): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  await fs.writeFile(tmp, pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data), 'utf8');
   try {
-    await fs.rename(tmp, file);
+    await fs.writeFile(tmp, pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data), 'utf8');
+    await renameWithRetry(tmp, file);
   } catch (e) {
     await fs.rm(tmp, { force: true });
     throw e;
