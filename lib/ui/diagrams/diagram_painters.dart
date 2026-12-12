@@ -32,6 +32,25 @@ class DiagramPalette {
   final Color clusterFill, clusterStroke, noteFill, noteStroke, activation;
   final DiagramFonts fonts;
 
+  List<Object> get _props => [
+    background, nodeFill, nodeStroke, text, muted, edge, accent, //
+    clusterFill, clusterStroke, noteFill, noteStroke, activation, fonts,
+  ];
+
+  // By value: a rebuild with the same theme must not repaint the diagram.
+  @override
+  bool operator ==(Object other) {
+    if (other is! DiagramPalette) return false;
+    final a = _props, b = other._props;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(_props);
+
   TextStyle style(double size, {Color? color, bool bold = false}) => fonts.style(size, color: color, bold: bold);
 }
 

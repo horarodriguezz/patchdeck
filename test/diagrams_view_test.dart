@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patchdeck/app.dart';
@@ -96,10 +97,12 @@ void main() {
     // Typing redraws it; a broken line is reported.
     final editor = find.descendant(of: view, matching: find.byType(TextField));
     await tester.enterText(editor, 'flowchart LR\n  A --> B\n  ???');
-    await tester.pump();
+    await tester.pump(); // rebuild with the new source: the relayout timer starts
+    await tester.pump(DiagramViewport.relayoutDelay);
     expect(find.text('1 problema en el código'), findsOneWidget);
     await tester.enterText(editor, 'flowchart LR\n  A --> B');
-    await tester.pump();
+    await tester.pump(); // rebuild with the new source: the relayout timer starts
+    await tester.pump(DiagramViewport.relayoutDelay);
     expect(find.text('1 problema en el código'), findsNothing);
     expect(ws.diagrams.single.source, 'flowchart LR\n  A --> B');
 
@@ -167,5 +170,60 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SequencePainter), findsOneWidget);
     // Hidden code by default: only the drawing.
     expect(find.descendant(of: find.byType(DiagramsView), matching: find.byType(TextField)), findsNothing);
+  });
+
+  group('viewport performance', () {
+    Future<RenderCustomPaint> pumpViewport(WidgetTester tester, String source) async {
+      tester.view.physicalSize = const Size(1000, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: DiagramViewport(source: source, fitSignal: 0)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.renderObject<RenderCustomPaint>(
+        find.byWidgetPredicate((w) => w is CustomPaint && (w.painter is FlowchartPainter || w.painter is SequencePainter)),
+      );
+    }
+
+    testWidgets('panning and zooming move the painted layer without repainting the diagram', (tester) async {
+      final ro = await pumpViewport(tester, flowchartTemplate);
+      final painter = ro.painter;
+      final drag = await tester.startGesture(tester.getCenter(find.byType(InteractiveViewer)));
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(6, 4));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ro.painter, same(painter), reason: 'frame $i of the drag');
+        expect(ro.debugNeedsPaint, isFalse);
+      }
+      await drag.up();
+      final before = find.textContaining('%').evaluate().map((e) => (e.widget as Text).data).single;
+      await tester.tap(find.byTooltip('Acercar'));
+      await tester.pump();
+      expect(ro.painter, same(painter));
+      // The zoom percentage does follow the transform.
+      expect(find.textContaining('%').evaluate().map((e) => (e.widget as Text).data).single, isNot(before));
+    });
+
+    testWidgets('a changing source is laid out once it settles, keeping the last drawing meanwhile', (tester) async {
+      Widget viewport(String source) => MaterialApp(
+        home: Scaffold(body: DiagramViewport(source: source, fitSignal: 0)),
+      );
+      final ro = await pumpViewport(tester, 'flowchart TD\n  A --> B');
+      final first = ro.painter;
+      // Several quick changes: nothing is laid out yet.
+      for (final src in ['flowchart TD\n  A --> B --> C', 'flowchart TD\n  A --> B --> C --> D']) {
+        await tester.pumpWidget(viewport(src));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(ro.painter, same(first));
+      }
+      await tester.pump(DiagramViewport.relayoutDelay);
+      await tester.pump();
+      final settled = ro.painter as FlowchartPainter;
+      expect(settled, isNot(same(first)));
+      expect(settled.layout.nodes.length, 4);
+    });
   });
 }

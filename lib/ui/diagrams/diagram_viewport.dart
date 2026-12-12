@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -37,14 +38,30 @@ class RenderedDiagram {
   final Size size;
   final List<DiagramIssue> issues;
   final CustomPainter Function(DiagramPalette)? _paint;
+  CustomPainter? _painter;
+  DiagramPalette? _painterPalette;
 
   bool get isEmpty => _paint == null || size.isEmpty;
-  CustomPainter painter(DiagramPalette p) => _paint!(p);
+
+  /// The same painter while the palette doesn't change, so rebuilds don't
+  /// repaint the diagram.
+  CustomPainter painter(DiagramPalette p) {
+    if (_painter == null || _painterPalette != p) {
+      _painter = _paint!(p);
+      _painterPalette = p;
+    }
+    return _painter!;
+  }
 }
 
 /// Pan (drag), zoom (wheel / pinch / buttons) and "fit" over a diagram.
 /// Problems in the source are listed at the bottom; whatever parsed is still
 /// drawn.
+///
+/// Panning and zooming only move the painted layer: nothing here rebuilds
+/// with the transform except the zoom percentage. A new source (typing,
+/// or the MCP server rewriting it) is laid out once it stops changing for
+/// [relayoutDelay]; meanwhile the previous drawing stays.
 class DiagramViewport extends StatefulWidget {
   const DiagramViewport({super.key, required this.source, required this.fitSignal});
 
@@ -52,6 +69,8 @@ class DiagramViewport extends StatefulWidget {
 
   /// Changing it fits the diagram to the view again.
   final int fitSignal;
+
+  static const Duration relayoutDelay = Duration(milliseconds: 150);
 
   @override
   State<DiagramViewport> createState() => _DiagramViewportState();
@@ -66,23 +85,26 @@ class _DiagramViewportState extends State<DiagramViewport> {
   bool _needsFit = true;
   bool _showIssues = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _transform.addListener(_onTransform);
-  }
-
-  void _onTransform() => setState(() {});
+  /// The source to lay out once it settles (see [DiagramViewport.relayoutDelay]).
+  String? _pendingSource;
+  Timer? _relayout;
 
   @override
   void didUpdateWidget(DiagramViewport old) {
     super.didUpdateWidget(old);
     if (old.fitSignal != widget.fitSignal) _needsFit = true;
+    if (old.source != widget.source && _rendered != null) {
+      _relayout?.cancel();
+      _relayout = Timer(DiagramViewport.relayoutDelay, () {
+        if (mounted) setState(() => _pendingSource = null);
+      });
+      _pendingSource = widget.source;
+    }
   }
 
   @override
   void dispose() {
-    _transform.removeListener(_onTransform);
+    _relayout?.cancel();
     _transform.dispose();
     super.dispose();
   }
@@ -93,7 +115,8 @@ class _DiagramViewportState extends State<DiagramViewport> {
       _measure = TextMeasurer(fonts);
       _rendered = null;
     }
-    if (_rendered == null || _renderedSource != widget.source) {
+    // While the source keeps changing, keep the last drawing.
+    if (_rendered == null || (_renderedSource != widget.source && _pendingSource == null)) {
       final wasEmpty = _rendered?.isEmpty ?? true;
       try {
         _rendered = RenderedDiagram.of(widget.source, _measure!.call);
@@ -173,12 +196,16 @@ class _DiagramViewportState extends State<DiagramViewport> {
             Positioned(
               right: 12,
               bottom: 12,
-              child: _ZoomControls(
-                scale: _scale,
-                enabled: !r.isEmpty,
-                onZoomIn: () => _zoom(1.25),
-                onZoomOut: () => _zoom(1 / 1.25),
-                onFit: () => _fit(view, r.size),
+              // The only thing that follows the transform.
+              child: ListenableBuilder(
+                listenable: _transform,
+                builder: (context, _) => _ZoomControls(
+                  scale: _scale,
+                  enabled: !r.isEmpty,
+                  onZoomIn: () => _zoom(1.25),
+                  onZoomOut: () => _zoom(1 / 1.25),
+                  onFit: () => _fit(view, r.size),
+                ),
               ),
             ),
             if (r.issues.isNotEmpty)
