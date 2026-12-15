@@ -22,6 +22,7 @@ import 'package:patchdeck/state/shell_controller.dart';
 import 'package:patchdeck/state/workspace_controller.dart';
 import 'package:patchdeck/diff/diff_layout.dart';
 import 'package:patchdeck/ui/comments/comment_card.dart';
+import 'package:patchdeck/ui/common/quick_picker.dart';
 import 'package:patchdeck/ui/diff/code_text.dart';
 import 'package:patchdeck/ui/diff/comment_composer.dart';
 import 'package:patchdeck/ui/diff/diff_rows.dart';
@@ -189,86 +190,87 @@ void main() {
     }
   });
 
-  testWidgets('Ctrl+F searches, Ctrl+L / Ctrl+R / Ctrl+G / Ctrl+E toggle panels, headers stick and can be marked viewed', (
-    tester,
-  ) async {
-    final shell = await _pumpWorkspace(tester, const Size(1440, 480));
-    expect(find.byType(FileHeaderRow), findsWidgets);
+  testWidgets(
+    'Ctrl+F searches, Ctrl+L / Ctrl+R / Ctrl+G / Ctrl+E toggle panels, headers stick and can be marked viewed',
+    (tester) async {
+      final shell = await _pumpWorkspace(tester, const Size(1440, 480));
+      expect(find.byType(FileHeaderRow), findsWidgets);
 
-    Future<void> ctrl(LogicalKeyboardKey k) async {
+      Future<void> ctrl(LogicalKeyboardKey k) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(k);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      // Panels.
+      expect(find.text('Notas'), findsWidgets);
+      expect(find.byTooltip('Ocultar notas (Ctrl+R)'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyR);
+      expect(find.byTooltip('Mostrar notas (Ctrl+R)'), findsOneWidget);
+      expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyL);
+      expect(find.byTooltip('Ocultar panel izquierdo (Ctrl+L)'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyL);
+      expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
+
+      // Ctrl+G opens the left panel straight on the diff's file tree; again
+      // closes it. Ctrl+E does the same with the folder tab ("Archivos").
+      await ctrl(LogicalKeyboardKey.keyG);
+      expect(find.byType(FilesTab), findsOneWidget);
+      expect(find.text('greet.ts'), findsOneWidget);
+      expect(find.text('src'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyG);
+      expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyE);
+      expect(find.text('Ninguna carpeta abierta'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyG);
+      expect(find.byType(FilesTab), findsOneWidget, reason: 'Ctrl+G switches tabs when the panel is open');
+      await ctrl(LogicalKeyboardKey.keyG);
+      expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
+      await ctrl(LogicalKeyboardKey.keyL);
+
+      // Search.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(k);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
-    }
+      expect(find.text('Buscar en los patches visibles'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'return');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^1 de \d+$')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^2 de \d+$')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Buscar en los patches visibles'), findsNothing);
 
-    // Panels.
-    expect(find.text('Notas'), findsWidgets);
-    expect(find.byTooltip('Ocultar notas (Ctrl+R)'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyR);
-    expect(find.byTooltip('Mostrar notas (Ctrl+R)'), findsOneWidget);
-    expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyL);
-    expect(find.byTooltip('Ocultar panel izquierdo (Ctrl+L)'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyL);
-    expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
+      // Sticky header: scroll into the second file and check a pinned copy exists.
+      final list = tester.widget<Scrollable>(
+        find.descendant(of: find.byType(DiffView), matching: find.byType(Scrollable)).first,
+      );
+      final c = list.controller!;
+      expect(c.position.maxScrollExtent, greaterThan(300));
+      c.jumpTo(300);
+      await tester.pumpAndSettle();
+      expect(find.byWidgetPredicate((w) => w is FileHeaderRow && w.sticky), findsOneWidget);
+      c.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.byWidgetPredicate((w) => w is FileHeaderRow && w.sticky), findsNothing);
 
-    // Ctrl+G opens the left panel straight on the diff's file tree; again
-    // closes it. Ctrl+E does the same with the folder tab ("Archivos").
-    await ctrl(LogicalKeyboardKey.keyG);
-    expect(find.byType(FilesTab), findsOneWidget);
-    expect(find.text('greet.ts'), findsOneWidget);
-    expect(find.text('src'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyG);
-    expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyE);
-    expect(find.text('Ninguna carpeta abierta'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyG);
-    expect(find.byType(FilesTab), findsOneWidget, reason: 'Ctrl+G switches tabs when the panel is open');
-    await ctrl(LogicalKeyboardKey.keyG);
-    expect(find.byTooltip('Mostrar contexto, comentarios y archivos (Ctrl+L)'), findsOneWidget);
-    await ctrl(LogicalKeyboardKey.keyL);
+      // Viewed checkbox collapses the file.
+      expect(find.textContaining('0/'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1/'), findsOneWidget);
 
-    // Search.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('Buscar en los patches visibles'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'return');
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pumpAndSettle();
-    expect(find.textContaining(RegExp(r'^1 de \d+$')), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.textContaining(RegExp(r'^2 de \d+$')), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.text('Buscar en los patches visibles'), findsNothing);
-
-    // Sticky header: scroll into the second file and check a pinned copy exists.
-    final list = tester.widget<Scrollable>(
-      find.descendant(of: find.byType(DiffView), matching: find.byType(Scrollable)).first,
-    );
-    final c = list.controller!;
-    expect(c.position.maxScrollExtent, greaterThan(300));
-    c.jumpTo(300);
-    await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((w) => w is FileHeaderRow && w.sticky), findsOneWidget);
-    c.jumpTo(0);
-    await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((w) => w is FileHeaderRow && w.sticky), findsNothing);
-
-    // Viewed checkbox collapses the file.
-    expect(find.textContaining('0/'), findsOneWidget);
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1/'), findsOneWidget);
-
-    shell.closeReview();
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-  });
+      shell.closeReview();
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    },
+  );
 
   testWidgets('Ctrl+P opens the go-to-file menu and jumps to the picked file', (tester) async {
     final shell = await _pumpWorkspace(tester, const Size(1440, 480));
@@ -287,19 +289,36 @@ void main() {
 
     // Escape closes it without moving.
     await ctrlP();
-    final items = find.byType(PopupMenuItem<int>);
-    expect(items, findsWidgets);
+    expect(find.byType(QuickPicker), findsOneWidget);
+    expect(find.text('Ir a archivo del patch…'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byType(QuickPicker), findsNothing);
     expect(c.offset, 0);
 
     // Picking the last file scrolls the pane to it, like the toolbar button.
     await ctrlP();
-    await tester.tap(find.byType(PopupMenuItem<int>).last);
+    final rows = find.descendant(of: find.byType(QuickPicker), matching: find.byType(InkWell));
+    expect(rows, findsWidgets);
+    await tester.tap(rows.last);
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byType(QuickPicker), findsNothing);
     expect(c.offset, greaterThan(0));
+
+    // Typing filters (Spotlight-like) and Enter goes to the first match.
+    c.jumpTo(0);
+    await tester.pumpAndSettle();
+    await ctrlP();
+    final all = tester.widgetList(rows).length;
+    final field = find.descendant(of: find.byType(QuickPicker), matching: find.byType(TextField));
+    await tester.enterText(field, 'zzz-nothing');
+    await tester.pump();
+    expect(find.text('Ningún archivo coincide'), findsOneWidget);
+    await tester.enterText(field, '');
+    await tester.pump();
+    expect(tester.widgetList(rows).length, all);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
 
     shell.closeReview();
     await tester.pumpAndSettle();

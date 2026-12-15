@@ -15,6 +15,7 @@ import '../../state/workspace_controller.dart';
 import 'diff_rows.dart';
 import 'diff_view.dart';
 import '../common/platform_keys.dart';
+import '../common/quick_picker.dart';
 
 /// One patch: a slim toolbar (stats, jump-to-file, collapse) + its DiffView.
 class DiffPane extends StatefulWidget {
@@ -49,9 +50,6 @@ class _DiffPaneState extends State<DiffPane> {
     ScrollMemory.diffKey(widget.patchId),
   );
 
-  /// The "Ir a archivo" menu, also opened with Ctrl+P.
-  final GlobalKey<PopupMenuButtonState<int>> _fileMenu = GlobalKey();
-
   @override
   void initState() {
     super.initState();
@@ -67,7 +65,31 @@ class _DiffPaneState extends State<DiffPane> {
     }
   }
 
-  void _openFileMenu() => _fileMenu.currentState?.showButtonMenu();
+  bool _fileMenuOpen = false;
+
+  /// "Ir a archivo" (toolbar button or Ctrl+P): picks a file of the patch
+  /// and scrolls to it.
+  Future<void> _openFileMenu() async {
+    final model = widget.workspace.model(widget.patchId);
+    if (_fileMenuOpen || model == null || model.parsed.files.isEmpty) return;
+    final files = model.parsed.files;
+    _fileMenuOpen = true;
+    final f = await showQuickPicker(
+      context,
+      items: Future.value([
+        for (final file in files) QuickPickItem(file.displayPath, trailing: '+${file.additions} −${file.deletions}'),
+      ]),
+      hint: 'Ir a archivo del patch…',
+    );
+    _fileMenuOpen = false;
+    if (f == null || !mounted || !_scroll.hasClients) return;
+    // Re-read the layout: it may have changed while the picker was open.
+    final settings = AppScope.of(context).settings.settings;
+    final l = _layout(context, DiffMetrics(settings.codeFontSize), settings.diffMode);
+    if (f >= l.fileRow.length) return;
+    final target = l.offsets[l.fileRow[f]];
+    _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
+  }
 
   /// Text width of the inline comment cards in the last build (their
   /// height, and so the layout, depends on it).
@@ -232,39 +254,12 @@ class _DiffPaneState extends State<DiffPane> {
                   const SizedBox(width: 6),
                 ],
                 if (parsed.files.isNotEmpty)
-                  PopupMenuButton<int>(
-                    key: _fileMenu,
+                  IconButton(
                     tooltip: 'Ir a archivo (${shortcutLabel('P')})',
-                    icon: Icon(Icons.list_alt, size: 18, color: muted),
-                    onSelected: (f) {
-                      // Re-read the layout: it may have changed since the menu opened.
-                      final l = _layout(context, metrics, settings.diffMode);
-                      final target = l.offsets[l.fileRow[f]];
-                      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
-                    },
-                    itemBuilder: (_) => [
-                      for (var i = 0; i < parsed.files.length; i++)
-                        PopupMenuItem(
-                          value: i,
-                          height: 34,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  parsed.files[i].displayPath,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                '+${parsed.files[i].additions} −${parsed.files[i].deletions}',
-                                style: TextStyle(fontSize: 11, color: muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
+                    iconSize: 18,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.list_alt, color: muted),
+                    onPressed: _openFileMenu,
                   ),
                 IconButton(
                   tooltip: 'Colapsar todo',
