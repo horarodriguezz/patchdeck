@@ -14,9 +14,9 @@ import '../diff/code_text.dart' show maxRenderedChars;
 import '../diff/diff_rows.dart' show CopyPathButton;
 import '../diff/static_code_line.dart';
 
-/// One file of the "Archivos" folder, alone, in place of the diff. Ctrl+F
-/// searches it, Ctrl+P opens another file of the folder and Esc (or the
-/// cross) goes back to what was showing before it.
+/// The current file of the "Archivos" folder, in place of the diff (the open
+/// ones are in the `FileTabBar` above). Ctrl+F searches it, Ctrl+P opens
+/// another file of the folder and Esc closes it.
 ///
 /// Give it a new key for every opened file
 /// ([WorkspaceController.openedFileVersion]): it starts where that file was
@@ -185,7 +185,7 @@ class _FileViewState extends State<FileView> {
               color: theme.colorScheme.surface,
               border: Border(bottom: BorderSide(color: theme.dividerColor)),
             ),
-            padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
             child: Row(
               children: [
                 Icon(Icons.insert_drive_file_outlined, size: 16, color: muted),
@@ -216,14 +216,6 @@ class _FileViewState extends State<FileView> {
                 ),
                 const SizedBox(width: 6),
                 CopyPathButton(path: rel),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Cerrar (Esc)',
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close),
-                  onPressed: ws.closeFile,
-                ),
               ],
             ),
           ),

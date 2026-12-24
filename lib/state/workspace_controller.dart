@@ -84,10 +84,11 @@ class WorkspaceController extends ChangeNotifier {
 
   String? _selectedDiagramId;
 
-  /// Version and content of the last file of the folder opened (see
-  /// [openFile]); kept while its [FilePage] is in the history.
-  int _openedFileVersion = 0;
-  ViewedFile? _openedContent;
+  /// Files of the folder open in tabs, in tab order (see [openFile]). The
+  /// history has a single [FilePage] for all of them: the tab on screen.
+  /// Their contents are kept only while that page is in the history.
+  final List<_OpenFile> _files = [];
+  int _fileVersions = 0;
 
   /// A line of the opened file its view should scroll to: (line, column).
   (int, int)? _pendingFileLine;
@@ -544,7 +545,7 @@ class WorkspaceController extends ChangeNotifier {
   /// closing it later goes back to what is on screen now.
   void _showPage(WorkspacePage p) {
     _pages.open(p);
-    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
+    _releaseFiles();
   }
 
   /// Opens [p] unless it is already on screen.
@@ -555,11 +556,15 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   /// Closes the view on screen, back to the one that was showing before it
-  /// was opened (in the end, the diff). False when the diff is on screen.
+  /// was opened (in the end, the diff). With several files open it closes
+  /// only the tab on screen. False when the diff is on screen.
   bool back() {
-    page; // Drop stale views, so going back lands on a live one.
+    // Reading [page] drops stale views, so going back lands on a live one.
+    if (page case FilePage(:final path)) {
+      closeFile(path);
+      return true;
+    }
     if (!_pages.back()) return false;
-    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
     _pendingFileLine = null;
     notifyListeners();
     return true;
@@ -570,7 +575,7 @@ class WorkspaceController extends ChangeNotifier {
   void _close(bool Function(WorkspacePage p) test) {
     final onScreen = test(page);
     if (!_pages.removeWhere(test)) return;
-    if (!_pages.opened.any((o) => o is FilePage)) _openedContent = null;
+    _releaseFiles();
     if (onScreen) _pendingFileLine = null;
     notifyListeners();
   }
@@ -759,9 +764,7 @@ class WorkspaceController extends ChangeNotifier {
     if (p == review.folder) return;
     review.folder = p;
     // Its files are gone: closing them goes back to what was under them.
-    _pages.removeWhere((v) => v is FilePage);
-    _openedContent = null;
-    _pendingFileLine = null;
+    _dropFiles();
     _changed();
   }
 
@@ -775,31 +778,102 @@ class WorkspaceController extends ChangeNotifier {
     _ => null,
   };
 
-  /// Its content, once read (null while loading or with no file on screen).
-  ViewedFile? get openedContent => openedFile == null ? null : _openedContent;
+  /// Paths of the files open in tabs, in tab order.
+  List<String> get openFiles => [for (final f in _files) f.path];
 
-  /// Changes every time a file is opened (also the same one: it is re-read).
-  int get openedFileVersion => _openedFileVersion;
+  _OpenFile? _fileTab(String? path) {
+    for (final f in _files) {
+      if (f.path == path) return f;
+    }
+    return null;
+  }
 
-  /// Shows [path] alone in the workspace instead of the diff (over the
-  /// references panel or the diagrams, which closing it goes back to).
-  /// Another file takes the place of the one open; opening the same one
-  /// again re-reads it.
+  /// Content of [openedFile], once read (null while loading or with no file
+  /// on screen).
+  ViewedFile? get openedContent => _fileTab(openedFile)?.content;
+
+  /// Identifies what [openedFile] shows: differs between tabs and changes
+  /// every time a file is opened (also the same one: it is re-read).
+  int get openedFileVersion => _fileTab(openedFile)?.version ?? 0;
+
+  /// Shows [path] in the workspace instead of the diff (over the references
+  /// panel or the diagrams, which closing the files goes back to), in a new
+  /// tab after the current one. If it already has a tab, shows it and
+  /// re-reads the file.
   void openFile(String path) {
-    _showPage(FilePage(path));
-    _openedContent = null;
+    var f = _fileTab(path);
+    if (f == null) {
+      f = _OpenFile(path);
+      final current = _files.indexWhere((x) => x.path == _filePagePath);
+      _files.insert(current < 0 ? _files.length : current + 1, f);
+    }
+    _showFile(f, reload: true);
+  }
+
+  /// Shows the tab of [path], as it was left.
+  void selectFile(String path) {
+    final f = _fileTab(path);
+    if (f != null && openedFile != path) _showFile(f);
+  }
+
+  /// Closes the tab of [path]. If it was the current one, the tab next to it
+  /// takes its place; closing the last one goes back to what was showing
+  /// before the files were opened.
+  void closeFile(String path) {
+    final i = _files.indexWhere((f) => f.path == path);
+    if (i < 0) return;
+    _files.removeAt(i);
+    if (_files.isEmpty) {
+      _close((p) => p is FilePage);
+    } else if (openedFile == path) {
+      _showFile(_files[math.min(i, _files.length - 1)]);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Closes every tab, back to what was showing before the files.
+  void closeAllFiles() {
+    _files.clear();
+    _close((p) => p is FilePage);
+  }
+
+  /// The current tab, even if another view covers the files.
+  String? get _filePagePath => _pages.opened.whereType<FilePage>().firstOrNull?.path;
+
+  void _showFile(_OpenFile f, {bool reload = false}) {
+    _showPage(FilePage(f.path));
     _pendingFileLine = null;
-    final version = ++_openedFileVersion;
+    if (reload || f.content == null) _readFile(f);
     notifyListeners();
-    readViewedFile(path, highlight: highlight).then((c) {
-      if (_disposed || version != _openedFileVersion) return;
-      _openedContent = c;
+  }
+
+  void _readFile(_OpenFile f) {
+    f.content = null;
+    final version = f.version = ++_fileVersions;
+    readViewedFile(f.path, highlight: highlight).then((c) {
+      if (_disposed || version != f.version || !_files.contains(f)) return;
+      f.content = c;
       notifyListeners();
     });
   }
 
-  /// Back to what was showing before the file was opened.
-  void closeFile() => _close((p) => p is FilePage);
+  /// Frees the contents when the files are no longer in the history (e.g.
+  /// after jumping into the diff). The tabs stay, and are read again when
+  /// shown.
+  void _releaseFiles() {
+    if (_filePagePath != null) return;
+    for (final f in _files) {
+      f.content = null;
+    }
+  }
+
+  /// Forgets the tabs: their folder is gone.
+  void _dropFiles() {
+    _files.clear();
+    _pages.removeWhere((v) => v is FilePage);
+    _pendingFileLine = null;
+  }
 
   /// Scrolls the opened file to [line] (0-based) / [column] if off screen.
   void revealFileLine(int line, [int column = 0]) {
@@ -867,8 +941,7 @@ class WorkspaceController extends ChangeNotifier {
     mergeReviewInto(review, _base, fresh);
     // A folder chosen elsewhere (e.g. by an agent) is shown right away.
     if (review.folder != folderBefore) {
-      _pages.removeWhere((v) => v is FilePage);
-      _openedContent = null;
+      _dropFiles();
     }
     if (review.folder != null && review.folder != folderBefore) {
       leftTab = tabFiles;
@@ -976,6 +1049,16 @@ class WorkspaceController extends ChangeNotifier {
 
 /// An inline comment card: (patchId, file path, comment id).
 typedef CommentCardKey = (String, String, String);
+
+/// A file of the folder open in a tab.
+class _OpenFile {
+  _OpenFile(this.path);
+  final String path;
+  int version = 0;
+
+  /// Null while loading, or when released (see `_releaseFiles`).
+  ViewedFile? content;
+}
 
 class _LayoutCacheEntry {
   _LayoutCacheEntry(this.mode, this.fontSize, this.commentsVersion, this.commentWidth, this.layout);

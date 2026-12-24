@@ -23,10 +23,11 @@ pegas uno o varios patches, seleccionas líneas, las comentas con etiquetas y ll
     - **Archivos** (`Ctrl+E`): una carpeta del sistema de archivos (p. ej. el repositorio del patch) como árbol. Empieza
       vacía: *Abrir carpeta…* la elige a mano, o la abre un agente con la herramienta `set_folder` del servidor
       MCP (la pestaña se muestra sola). Se guarda con la review. Los botones de la cabecera actualizan, cambian o
-      cierran la carpeta. Clic en un archivo → se abre **solo** en el workspace, en lugar del diff, con números de
-      línea y resaltado de sintaxis. Con un archivo abierto, `Ctrl+F` busca en él, `Ctrl+P` abre otro archivo de la
-      carpeta (escribe para filtrar, flechas y `Enter`) y `Esc` cierra la búsqueda y después el archivo, volviendo
-      a lo que se veía antes de abrirlo.
+      cierran la carpeta. Clic en un archivo → se abre en una **pestaña** del workspace, en lugar del diff, con
+      números de línea y resaltado de sintaxis. Se pueden tener varios archivos abiertos a la vez; cada uno conserva
+      su scroll. Con un archivo abierto, `Ctrl+F` busca en él, `Ctrl+P` abre otro archivo de la carpeta (escribe para
+      filtrar, flechas y `Enter`) y `Esc` cierra la búsqueda y después la pestaña actual (también su cruz o el clic
+      central). Al cerrar la última, o con *Cerrar todos los archivos*, se vuelve a lo que se veía antes de abrirlos.
   - Columna derecha **Notas** (colapsable y redimensionable): anotaciones libres en Markdown con vista previa.
   - **Varios patches por review**, cada uno en su pestaña, nombrados `A`, `B`, `C`, … `Z`, `AA`… (renombrables).
   - **Varios patches lado a lado**: `Ctrl+clic` en una pestaña (o menú ▾ → *Ver lado a lado*). Con dos patches

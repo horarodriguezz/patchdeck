@@ -24,6 +24,7 @@ import '../references/references_panel.dart';
 import '../shell/title_bar.dart';
 
 import 'add_patch_dialog.dart';
+import 'file_tab_bar.dart';
 import 'file_view.dart';
 import 'folder_file_picker.dart';
 import 'left_panel.dart';
@@ -122,7 +123,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final hk = HardwareKeyboard.instance;
     // Esc closes the view over the diff (a file of the folder, the diagrams,
     // the references panel), wherever the focus is, going back to the one
-    // that was showing before it. With a file it first closes its search bar.
+    // that was showing before it. With files open it first closes the search
+    // bar, then the tab on screen.
     if (ws.page is! DiffPage &&
         e.logicalKey == LogicalKeyboardKey.escape &&
         !hk.isControlPressed &&
@@ -460,17 +462,19 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     ),
   );
 
-  /// A file of the "Archivos" folder, alone, with the search bar.
+  /// The open files of the "Archivos" folder: their tabs, the search bar
+  /// and the current one.
   Widget _fileArea(WorkspaceController ws) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      FileTabBar(workspace: ws),
       ListenableBuilder(
         listenable: _search,
         builder: (context, _) =>
             _search.isOpen ? DiffSearchBar(search: _search, workspace: ws) : const SizedBox.shrink(),
       ),
       Expanded(
-        // A new State per opened file: the one closed saves its scroll and
+        // A new State per tab (and per re-read): the one closed saves its scroll and
         // the one opened starts where it was left (see ScrollMemory).
         child: FileView(key: ValueKey('file/${ws.openedFileVersion}'), workspace: ws, search: _search),
       ),

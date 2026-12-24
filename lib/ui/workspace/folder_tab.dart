@@ -35,7 +35,7 @@ Future<List<FolderEntry>> listFolder(String dir) async {
 
 /// "Archivos": a folder of the file system as a tree. Empty until the user
 /// picks a folder (or an agent sets one through the MCP server). Clicking a
-/// file opens it alone over the diff area.
+/// file opens it in a tab over the diff area.
 class FolderTab extends StatefulWidget {
   const FolderTab({super.key, required this.workspace, this.pickFolder});
   final WorkspaceController workspace;

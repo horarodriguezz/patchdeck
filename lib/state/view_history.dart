@@ -10,7 +10,8 @@ class DiffPage extends WorkspacePage {
   const DiffPage();
 }
 
-/// A file of the "Archivos" folder, alone, in place of the diff.
+/// The files of the "Archivos" folder open in tabs, in place of the diff;
+/// [path] is the tab on screen.
 class FilePage extends WorkspacePage {
   const FilePage(this.path);
   final String path;

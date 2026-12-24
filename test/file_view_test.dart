@@ -13,16 +13,19 @@ import 'package:patchdeck/services/settings_repository.dart';
 import 'package:patchdeck/state/reviews_controller.dart';
 import 'package:patchdeck/state/settings_controller.dart';
 import 'package:patchdeck/state/shell_controller.dart';
+import 'package:patchdeck/state/view_history.dart';
 import 'package:patchdeck/state/viewed_file.dart';
+import 'package:patchdeck/state/workspace_controller.dart';
 import 'package:patchdeck/ui/diff/diff_rows.dart';
+import 'package:patchdeck/ui/workspace/file_tab_bar.dart';
 import 'package:patchdeck/ui/workspace/file_view.dart';
 import 'package:patchdeck/ui/workspace/folder_file_picker.dart';
 import 'package:patchdeck/ui/workspace/folder_tab.dart';
 import 'package:patchdeck/ui/workspace/search_bar.dart';
 
-/// A file of the "Archivos" folder opened in the workspace: it replaces the
-/// diff, Ctrl+F searches it, Ctrl+P lists the folder's files and Esc goes
-/// back to the diff.
+/// Files of the "Archivos" folder opened in the workspace, in tabs: they
+/// replace the diff, Ctrl+F searches the current one, Ctrl+P lists the
+/// folder's files and Esc closes them one by one, back to the diff.
 
 final _raw = File('test/fixtures/sample.patch').readAsStringSync();
 
@@ -59,7 +62,61 @@ void main() {
     expect(filterFolderFiles(all, 'zzz'), isEmpty);
   });
 
-  testWidgets('an opened file replaces the diff; Ctrl+F searches it, Ctrl+P switches, Esc goes back', (tester) async {
+  test('file tabs: closing the current one shows its neighbour, the last one goes back', () async {
+    final root = _tempDir('patchdeck_tabs');
+    final [a, b, c] = [
+      for (final n in ['a', 'b', 'c']) (File('${root.path}/$n.txt')..writeAsStringSync(n)).path,
+    ];
+    final tmp = _tempDir('patchdeck_tabs_data');
+    final now = DateTime(2024);
+    final ws = WorkspaceController(
+      repo: ReviewRepository(
+        AppPaths(configDir: Directory('${tmp.path}/c'), dataDir: Directory('${tmp.path}/d')),
+      ),
+      review: Review(id: 'r1', title: 'R', createdAt: now, updatedAt: now, folder: root.path),
+      highlight: false,
+    );
+    Future<String> shown() async {
+      while (ws.openedContent == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      return (ws.openedContent! as ViewedText).lines.single.text;
+    }
+
+    ws.openDiagrams();
+    ws.openFile(a);
+    ws.openFile(b);
+    ws.openFile(a);
+    expect(ws.openFiles, [a, b], reason: 'a file has one tab');
+    ws.openFile(c);
+    expect(ws.openFiles, [a, c, b], reason: 'a new tab goes after the current one');
+    expect(await shown(), 'c');
+
+    ws.closeFile(a);
+    expect(ws.openedFile, c, reason: 'closing another tab leaves the current one');
+    ws.closeFile(c);
+    expect(ws.openedFile, b);
+    expect(await shown(), 'b');
+    ws.back();
+    expect(ws.openFiles, isEmpty);
+    expect(ws.page, isA<DiagramsPage>(), reason: 'back to the view the files were opened from');
+
+    // Leaving for the diff keeps the tabs for the next time.
+    ws.openFile(a);
+    ws.openFile(b);
+    ws.closeDiagrams();
+    ws.revealFile('nope', 0);
+    expect(ws.page, isA<DiffPage>());
+    ws.selectFile(a);
+    expect(await shown(), 'a');
+    expect(ws.openFiles, [a, b]);
+    ws.closeAllFiles();
+    expect(ws.openFiles, isEmpty);
+    expect(ws.page, isA<DiffPage>());
+    ws.dispose();
+  });
+
+  testWidgets('an opened file replaces the diff; Ctrl+F searches it, Ctrl+P opens another, Esc closes them', (tester) async {
     tester.view.physicalSize = const Size(1440, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -156,11 +213,24 @@ void main() {
     expect(find.textContaining('other file', findRichText: true), findsOneWidget);
     expect(find.text('Sin resultados'), findsOneWidget, reason: 'the search follows the new file');
 
-    // Esc: first the search bar, then the file → the diff is back.
+    // Both have a tab; clicking one shows it.
+    Finder tab(String name) => find.descendant(of: find.byType(FileTabBar), matching: find.text(name));
+    expect(tab('main.ts'), findsOneWidget);
+    expect(tab('other.ts'), findsOneWidget);
+    await tester.tap(tab('main.ts'));
+    await settle();
+    expect(find.textContaining('export {};', findRichText: true), findsOneWidget);
+    expect(find.text('3 resultados'), findsOneWidget, reason: 'the search follows the tab');
+
+    // Esc: the search bar, then each file → the diff is back.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
     expect(find.text('Buscar en el archivo'), findsNothing);
-    expect(find.byType(FileView), findsOneWidget);
+    expect(tab('main.ts'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    expect(tab('main.ts'), findsNothing);
+    expect(find.textContaining('other file', findRichText: true), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
     expect(find.byType(FileView), findsNothing);
