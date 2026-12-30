@@ -144,7 +144,7 @@ En [Releases](https://github.com/horarodriguezz/patchdeck/releases) hay builds l
 |---|---|
 | Windows 10/11 | `PatchdeckSetup-<versión>.exe` (instalador, sin admin) o `…-windows-x64-portable.zip` |
 | Linux x64 | `patchdeck-<versión>-linux-x64.tar.gz` (binario precompilado) |
-| macOS 12+ (Apple Silicon e Intel) | `patchdeck-<versión>-macos-universal.dmg` (o `.zip`) |
+| macOS 12+ (Apple Silicon e Intel) | Sólo hasta la [v0.4.1](https://github.com/horarodriguezz/patchdeck/releases/tag/v0.4.1): `patchdeck-0.4.1-macos-universal.dmg` (o `.zip`). Para versiones posteriores, [compílala a mano](#compilar-a-mano) |
 
 > En Windows el instalador no está firmado: la primera vez SmartScreen muestra *"Windows protegió tu PC"* →
 > **Más información → Ejecutar de todas formas**.
@@ -153,7 +153,7 @@ En [Releases](https://github.com/horarodriguezz/patchdeck/releases) hay builds l
 > **clic derecho → Abrir** (o *Configuración del Sistema → Privacidad y seguridad → Abrir igualmente*).
 > Desde la terminal también vale `xattr -dr com.apple.quarantine /Applications/Patchdeck.app`.
 
-Para publicar una versión: `git tag v0.3.0 && git push origin v0.3.0` (el workflow *Release* compila y sube todo).
+Para publicar una versión: `git tag v0.3.0 && git push origin v0.3.0` (el workflow *Release* compila y sube los builds de Linux y Windows).
 
 ## Instalación (Fedora / Ubuntu)
 
